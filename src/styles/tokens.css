@@ -1,52 +1,59 @@
-/* Single token source (SOURCE_OF_TRUTH.md §10). "Ink & Amber" palette.
+/* Single token source (SOURCE_OF_TRUTH.md §10). "Ink & Amber" frosted palette.
  * Light is the default (:root); dark applies with the `.dark` class on <html>.
- * Text pairs checked >= 4.5:1, ring >= 3:1 (see report). Status pairs always carry glyph + word.
+ * Text pairs checked >= 4.5:1, ring >= 3:1. Status pairs always carry glyph + word.
  * Raw colour values live only in this file. */
 :root {
   color-scheme: light;
 
-  --background: #faf7f2;
-  --foreground: #1c1917;
+  --background: #faf6ef;
+  --foreground: #191614;
   --card: #ffffff;
-  --card-foreground: #1c1917;
+  --card-foreground: #191614;
   --popover: #ffffff;
-  --popover-foreground: #1c1917;
-  --elevated: #f3eee6;
-  --primary: #b45309;
+  --popover-foreground: #191614;
+  --elevated: #f3ece1;
+  --primary: #a44a08;
   --primary-foreground: #ffffff;
-  --secondary: #f3eee6;
-  --secondary-foreground: #1c1917;
-  --muted: #f3eee6;
-  --muted-foreground: #6b6259;
-  --accent: #f3eee6;
-  --accent-foreground: #1c1917;
-  --destructive: #b3412a;
-  --border: rgba(28, 25, 23, 0.12);
-  --input: rgba(28, 25, 23, 0.32);
-  --ring: #b45309;
-  --radius: 0.75rem;
+  --secondary: #efe7da;
+  --secondary-foreground: #191614;
+  --muted: #efe7da;
+  --muted-foreground: #5f574f;
+  --accent: #ede3d3;
+  --accent-foreground: #191614;
+  --destructive: #ad3b24;
+  --border: rgba(25, 22, 20, 0.13);
+  --input: rgba(25, 22, 20, 0.28);
+  --ring: #a44a08;
+  --radius: 0.875rem;
 
-  /* Decorative fills only (never text): same amber in both themes. */
+  /* Decorative warm amber + atmospheric ambient tints for frosted glass depth. */
   --brand-amber: #f2a93b;
+  --ambient-1: rgba(242, 169, 59, 0.22);
+  --ambient-2: rgba(58, 117, 73, 0.14);
+  --ambient-3: rgba(180, 83, 9, 0.12);
 
   /* Construction-site / WIP hazard tokens. */
   --hazard-yellow: #f2a93b;
-  --hazard-ink: #1c1917;
-  --hazard-bg: color-mix(in oklab, var(--brand-amber) 10%, var(--card));
+  --hazard-ink: #191614;
+  --hazard-bg: color-mix(in oklab, var(--brand-amber) 12%, var(--card));
   --hazard-border: color-mix(in oklab, var(--primary) 45%, var(--border));
   --hazard-fg: var(--foreground);
 
-  --status-confirmed: #3a7549;
-  --status-unclear: #8a5a00;
-  --status-missing: #b3412a;
-  --status-tint: 6%;
+  --status-confirmed: #2f6e40;
+  --status-unclear: #8a5600;
+  --status-missing: #ad3b24;
+  --status-tint: 8%;
 
-  /* Glass surfaces. */
-  --glass: color-mix(in oklab, var(--card) 80%, transparent);
-  --glass-highlight: color-mix(in oklab, var(--foreground) 8%, transparent);
-  --glass-shadow: 0 1px 2px rgba(28, 25, 23, 0.06), 0 8px 24px rgba(28, 25, 23, 0.08);
+  /* Frosted glass surfaces (pure CSS backdrop-filter, zero WebGL). */
+  --glass: color-mix(in oklab, var(--card) 74%, transparent);
+  --glass-thick: color-mix(in oklab, var(--card) 86%, transparent);
+  --glass-border: color-mix(in oklab, var(--foreground) 14%, transparent);
+  --glass-highlight: rgba(255, 255, 255, 0.72);
+  --glass-shadow:
+    0 1px 2px rgba(25, 22, 20, 0.06),
+    0 10px 30px -6px rgba(25, 22, 20, 0.1);
 
-  /* Legacy status names used by chips, marks and editor surfaces. */
+  /* Status tokens used by chips, marks and editor surfaces. */
   --confirmed-fg: var(--status-confirmed);
   --confirmed-bg: color-mix(in oklab, var(--status-confirmed) var(--status-tint), var(--card));
   --unclear-fg: var(--status-unclear);
@@ -60,37 +67,45 @@
 .dark {
   color-scheme: dark;
 
-  --background: #14110f;
-  --foreground: #f5efe6;
-  --card: #1e1a17;
-  --card-foreground: #f5efe6;
-  --popover: #1e1a17;
-  --popover-foreground: #f5efe6;
-  --elevated: #27221e;
-  --primary: #f2a93b;
-  --primary-foreground: #1a1206;
-  --secondary: #27221e;
-  --secondary-foreground: #f5efe6;
-  --muted: #27221e;
-  --muted-foreground: #b8aea2;
-  --accent: #2e2721;
-  --accent-foreground: #f5efe6;
-  --destructive: #e07a5f;
-  --border: rgba(245, 239, 230, 0.12);
-  --input: rgba(245, 239, 230, 0.28);
-  --ring: #f2a93b;
+  --background: #12100e;
+  --foreground: #f6f0e6;
+  --card: #1d1916;
+  --card-foreground: #f6f0e6;
+  --popover: #201b18;
+  --popover-foreground: #f6f0e6;
+  --elevated: #28221e;
+  --primary: #f5b041;
+  --primary-foreground: #191205;
+  --secondary: #28221e;
+  --secondary-foreground: #f6f0e6;
+  --muted: #28221e;
+  --muted-foreground: #bfb5a8;
+  --accent: #312923;
+  --accent-foreground: #f6f0e6;
+  --destructive: #e68267;
+  --border: rgba(246, 240, 230, 0.14);
+  --input: rgba(246, 240, 230, 0.28);
+  --ring: #f5b041;
 
-  --status-confirmed: #8fb996;
-  --status-unclear: #e9c46a;
-  --status-missing: #e07a5f;
-  --status-tint: 14%;
+  --ambient-1: rgba(245, 176, 65, 0.18);
+  --ambient-2: rgba(143, 185, 150, 0.13);
+  --ambient-3: rgba(230, 130, 103, 0.12);
 
-  --glass: color-mix(in oklab, var(--card) 72%, transparent);
-  --glass-highlight: color-mix(in oklab, var(--foreground) 12%, transparent);
-  --glass-shadow: none;
+  --status-confirmed: #8fc498;
+  --status-unclear: #f0ca72;
+  --status-missing: #e68267;
+  --status-tint: 15%;
 
-  --hazard-yellow: #f2a93b;
-  --hazard-ink: #14110f;
+  --glass: color-mix(in oklab, var(--card) 68%, transparent);
+  --glass-thick: color-mix(in oklab, var(--card) 82%, transparent);
+  --glass-border: rgba(246, 240, 230, 0.16);
+  --glass-highlight: rgba(255, 248, 235, 0.14);
+  --glass-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.28),
+    0 16px 36px -8px rgba(0, 0, 0, 0.42);
+
+  --hazard-yellow: #f5b041;
+  --hazard-ink: #12100e;
   --hazard-bg: color-mix(in oklab, var(--brand-amber) 14%, var(--card));
   --hazard-border: color-mix(in oklab, var(--primary) 50%, var(--border));
   --hazard-fg: var(--foreground);

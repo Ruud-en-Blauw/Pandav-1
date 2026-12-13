@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, CircleDashed, CircleHelp, Copy, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Calendar, Check, CircleDashed, CircleHelp, Copy, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import type { BriefEntry } from "@/engine/store/briefCollection";
 import {
   briefClarity,
   clientLine,
   countStatuses,
+  deadlineLine,
   deriveStage,
   relativeTime,
 } from "./briefMeta";
@@ -31,14 +32,28 @@ export function BriefCard({
 }) {
   const brief = entry.state;
   const percent = Math.round(briefClarity(brief) * 100);
+  const targetMet = percent >= 80;
   const counts = countStatuses(brief);
   const stage = deriveStage(brief);
+  const due = deadlineLine(brief);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [flipUp, setFlipUp] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuListRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!menuOpen) return;
+    // Flip menu upward if near the bottom of the viewport.
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect && typeof window !== "undefined") {
+      setFlipUp(window.innerHeight - rect.bottom < 190);
+    }
+    // Focus first menu item on open.
+    requestAnimationFrame(() => {
+      menuListRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    });
+
     const onDown = (event: MouseEvent) => {
       if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
     };
@@ -49,12 +64,33 @@ export function BriefCard({
       }
     };
     document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey as unknown as EventListener);
     return () => {
       document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey as unknown as EventListener);
     };
   }, [menuOpen]);
+
+  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(
+      menuListRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []
+    );
+    if (items.length === 0) return;
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      items[(current + 1) % items.length]?.focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      items[(current - 1 + items.length) % items.length]?.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
+    }
+  };
 
   const choose = (fn: (id: string) => void) => () => {
     setMenuOpen(false);
@@ -62,7 +98,7 @@ export function BriefCard({
   };
 
   const item =
-    "flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left font-sans text-sm text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left font-sans text-sm text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <li
@@ -75,6 +111,7 @@ export function BriefCard({
             <h2 className="truncate font-sub text-lg font-semibold leading-7 text-foreground">
               <button
                 type="button"
+                title={entry.title}
                 onClick={() => onOpen(entry.id)}
                 className="min-h-11 max-w-full truncate rounded-md text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring"
               >
@@ -84,6 +121,12 @@ export function BriefCard({
             <p className="line-clamp-2 font-sans text-sm text-muted-foreground">
               {clientLine(brief)}
             </p>
+            {due ? (
+              <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-0.5 font-sans text-xs font-medium text-secondary-foreground">
+                <Calendar aria-hidden="true" className="size-3.5 text-primary" />
+                <span>Due: {due}</span>
+              </p>
+            ) : null}
           </div>
           <div ref={menuRef} className="relative z-10 shrink-0">
             <button
@@ -99,9 +142,13 @@ export function BriefCard({
             </button>
             {menuOpen ? (
               <div
+                ref={menuListRef}
                 role="menu"
                 aria-label={`${entry.title} actions`}
-                className="absolute right-0 top-12 z-20 w-44 rounded-xl border border-border bg-card p-1 shadow-lg"
+                onKeyDown={onMenuKeyDown}
+                className={`glass-thick absolute right-0 z-20 w-44 rounded-2xl p-1.5 ${
+                  flipUp ? "bottom-12" : "top-12"
+                }`}
               >
                 <button type="button" role="menuitem" className={item} onClick={choose(onRename)}>
                   <Pencil aria-hidden="true" className="size-4" />
@@ -126,11 +173,16 @@ export function BriefCard({
         </div>
 
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between font-sans text-xs text-muted-foreground">
-            <span className="rounded-full bg-secondary px-2.5 py-0.5 font-medium text-secondary-foreground">
+          <div className="flex items-center justify-between font-sans text-sm text-muted-foreground">
+            <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
               {stage}
             </span>
-            <span className="font-medium text-foreground">Clarity {percent}%</span>
+            <span className="font-medium text-foreground">
+              Clarity {percent}%{" "}
+              <span className="text-xs text-muted-foreground">
+                {targetMet ? "· Target met" : "/ 80%"}
+              </span>
+            </span>
           </div>
           <div
             role="progressbar"
@@ -139,11 +191,17 @@ export function BriefCard({
             aria-valuemax={100}
             aria-valuenow={percent}
             aria-valuetext={`${percent}%`}
-            className="h-2 w-full overflow-hidden rounded-full bg-accent"
+            className="relative h-2.5 w-full overflow-hidden rounded-full bg-accent"
           >
             <div
-              className="h-full rounded-full bg-primary transition-[width] duration-250 ease-out motion-reduce:transition-none"
+              className={`h-full rounded-full transition-[width] duration-250 ease-out motion-reduce:transition-none ${
+                targetMet ? "bg-status-confirmed" : "bg-primary"
+              }`}
               style={{ width: `${percent}%` }}
+            />
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-0 left-[80%] w-0.5 bg-foreground/55"
             />
           </div>
         </div>

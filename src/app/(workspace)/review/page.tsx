@@ -115,19 +115,23 @@ export default function ReviewPage() {
         }
       />
 
-      <Card className="rounded-xl p-4 sm:p-5">
+      <Card className="gap-2 p-4 sm:p-5">
         <ClarityBar value={brief.clarity} />
+        <p className="font-sans text-sm text-muted-foreground">
+          Reach 80% clarity with every &ldquo;must&rdquo; point confirmed to unlock your build brief
+          and hand-off prompt.
+        </p>
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        <Card className="gap-3 rounded-xl p-5 sm:p-6 lg:sticky lg:top-20 lg:col-span-5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-sub text-lg text-foreground">Verbatim request</h2>
-            <span className="font-sans text-xs text-muted-foreground">
+        <Card className="gap-3 p-5 sm:p-6 lg:sticky lg:top-20 lg:col-span-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-sub text-lg font-semibold text-foreground">Verbatim request</h2>
+            <span className="font-sans text-sm text-muted-foreground">
               Click a highlight to jump to its point
             </span>
           </div>
-          <div className="max-h-[65vh] overflow-y-auto pr-1">
+          <div className="pr-1">
             <RequestHighlights
               request={brief.request}
               points={brief.points}
@@ -308,9 +312,9 @@ function PointRow({
       </div>
 
       {editing ? (
-        <form onSubmit={handleSave} className="space-y-3 rounded-lg border border-border bg-elevated/40 p-3">
+        <form onSubmit={handleSave} className="space-y-3 rounded-xl border border-border bg-elevated/40 p-3.5">
           <div className="space-y-1.5">
-            <label htmlFor={`edit-text-${point.id}`} className="block font-sans text-xs font-medium">
+            <label htmlFor={`edit-text-${point.id}`} className="block font-sub text-sm font-medium text-foreground">
               Requirement ({point.id})
             </label>
             <Input
@@ -321,14 +325,14 @@ function PointRow({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <label htmlFor={`edit-kind-${point.id}`} className="block font-sans text-xs font-medium">
+              <label htmlFor={`edit-kind-${point.id}`} className="block font-sub text-sm font-medium text-foreground">
                 Kind
               </label>
               <select
                 id={`edit-kind-${point.id}`}
                 value={draftKind}
                 onChange={(e) => setDraftKind(e.target.value as Kind)}
-                className="h-11 w-full rounded-lg border border-input bg-card px-3 font-sans text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-11 w-full rounded-xl border border-input bg-card/85 px-3 font-sans text-base text-foreground backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {KINDS.map((k) => (
                   <option key={k} value={k}>
@@ -340,7 +344,7 @@ function PointRow({
             <div className="space-y-1.5">
               <label
                 htmlFor={`edit-priority-${point.id}`}
-                className="block font-sans text-xs font-medium"
+                className="block font-sub text-sm font-medium text-foreground"
               >
                 Priority
               </label>
@@ -348,7 +352,7 @@ function PointRow({
                 id={`edit-priority-${point.id}`}
                 value={draftPriority}
                 onChange={(e) => setDraftPriority(e.target.value as Priority)}
-                className="h-11 w-full rounded-lg border border-input bg-card px-3 font-sans text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-11 w-full rounded-xl border border-input bg-card/85 px-3 font-sans text-base text-foreground backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {PRIORITIES.map((p) => (
                   <option key={p} value={p}>
@@ -376,25 +380,25 @@ function PointRow({
       )}
 
       {isMissing ? (
-        <div className="flex items-center gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-2 pt-1">
           <StatusChip status="tbc" />
-          <span className="font-sans text-xs text-muted-foreground">
+          <span className="font-sans text-sm text-muted-foreground">
             Not stated in request — will be asked in interview or routed to client.
           </span>
         </div>
       ) : quote ? (
         <Quote quote={quote} source={point.evidence?.source} />
       ) : (
-        <div className="flex items-center gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-2 pt-1">
           <StatusChip status="tbc" />
-          <span className="font-sans text-xs text-muted-foreground">
+          <span className="font-sans text-sm text-muted-foreground">
             No quote verified yet.
           </span>
         </div>
       )}
 
       {onConfirm && !editing && (
-        <Button type="button" variant="outline" onClick={onConfirm} aria-label={`Confirm ${point.id} from quote`}>
+        <Button type="button" variant="outline" onClick={onConfirm} aria-label={`Confirm from quote (${point.id})`}>
           <Check aria-hidden="true" className="size-4" /> Confirm from quote
         </Button>
       )}

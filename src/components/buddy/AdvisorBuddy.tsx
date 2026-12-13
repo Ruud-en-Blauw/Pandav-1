@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { BUDDY_ALLOWED_ROUTES, type BuddyRoute } from "./rules";
 import { useAdvisorBuddy, type UseAdvisorBuddyOptions } from "./useAdvisorBuddy";
 
@@ -30,43 +31,46 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
       data-advisor-buddy=""
       aria-live="polite"
       aria-atomic="true"
-      className="fixed bottom-4 left-4 right-4 z-30 sm:left-auto sm:w-80 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-lg transition-opacity duration-200 motion-reduce:transition-none"
+      className="glass-thick fixed bottom-4 left-4 right-4 z-30 rounded-2xl p-4 text-card-foreground transition-opacity duration-200 motion-reduce:transition-none sm:left-auto sm:w-88"
     >
       <div className="space-y-2">
-        <p className="text-sm font-semibold leading-snug">{tip.title}</p>
-        <p className="text-sm text-muted-foreground leading-relaxed">{tip.body}</p>
+        <p className="font-sub text-base font-semibold leading-snug text-foreground">{tip.title}</p>
+        <p className="font-sans text-sm leading-relaxed text-muted-foreground">{tip.body}</p>
         {tip.ctaLabel && isSafeInternalHref(tip.ctaHref) ? (
-          <div className="pt-1">
+          <div className="pt-0.5">
             <Link
               href={tip.ctaHref}
-              className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4 hover:opacity-80"
+              className="inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-primary underline underline-offset-4 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {tip.ctaLabel}
             </Link>
           </div>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2 pt-2">
-          <button
+        <div className="flex flex-wrap items-center gap-2 pt-1.5">
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => dismissTip(tip.id)}
-            className="inline-flex min-h-11 items-center rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted"
           >
             Dismiss
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => snooze(3_600_000)}
-            className="inline-flex min-h-11 items-center rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted"
           >
             Snooze 1h
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={toggleMute}
-            className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
           >
             Mute buddy
-          </button>
+          </Button>
         </div>
       </div>
     </aside>

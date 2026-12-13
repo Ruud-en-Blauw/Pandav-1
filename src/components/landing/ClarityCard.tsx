@@ -5,15 +5,30 @@ import { Progress } from "@/components/ui/progress";
 
 export function ClarityCard() {
   return (
-    <GlassPanel className="w-full max-w-xs p-6">
-      <p className="font-sub text-sm uppercase tracking-[.08em] text-primary">Clarity</p>
-      <p className="mt-2 font-display text-5xl leading-none text-foreground" aria-hidden="true">
+    <GlassPanel variant="thick" className="w-full max-w-sm p-6">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-sub text-sm font-semibold uppercase tracking-[.08em] text-primary">
+          Clarity target
+        </p>
+        <span className="rounded-full bg-confirmed-bg px-2.5 py-0.5 font-sans text-xs font-semibold text-confirmed-fg">
+          Target 80% met
+        </span>
+      </div>
+      <p className="mt-3 font-display text-5xl leading-none text-foreground" aria-hidden="true">
         36% → 84%
       </p>
-      <Progress value={84} aria-label="Clarity after interview" className="mt-5">
-        <span className="sr-only">Clarity after interview: 84%</span>
-      </Progress>
-      <p className="mt-3 text-sm text-foreground">Ready to hand off at 80%</p>
+      <div className="relative mt-5">
+        <Progress value={84} aria-label="Clarity after interview" className="h-3">
+          <span className="sr-only">Clarity after interview: 84%</span>
+        </Progress>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-[80%] h-3 w-0.5 bg-foreground/60"
+        />
+      </div>
+      <p className="mt-3 font-sans text-sm text-foreground/90">
+        Ready to quote and hand off at 80% — every &ldquo;must&rdquo; backed by a quote.
+      </p>
     </GlassPanel>
   );
 }

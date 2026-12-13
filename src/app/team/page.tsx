@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Plus, Split, Trash2, UserPlus } from "lucide-react";
 import { useBrief, useBriefs } from "@/engine/store/BriefProvider";
 import { checkCapacity, planningPoints, validateTasks } from "@/engine/tasks";
@@ -10,6 +10,14 @@ import { StatusChip } from "@/components/feedback/StatusChip";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState, type ApiErrorCode } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
@@ -27,6 +35,13 @@ function estimateHours(value: string) {
   return value.trim() && hours >= 0 && Number.isSafeInteger(hours * 4) ? hours : undefined;
 }
 
+function parseWeeklyHours(value: string): number | null {
+  if (!value.trim()) return null;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 80) return null;
+  return parsed;
+}
+
 function TeamPlanner() {
   const { brief, dispatch, hydrated } = useBrief();
   const [drafts, setDrafts] = useState(new Map<string, string>());
@@ -36,12 +51,26 @@ function TeamPlanner() {
   const [skillInput, setSkillInput] = useState("");
   const [skills, setSkills] = useState<string[]>([]);
   const [hoursPerWeek, setHoursPerWeek] = useState("20");
+  const [hoursError, setHoursError] = useState<string | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<TeamMember | null>(null);
 
   const [splitting, setSplitting] = useState(false);
   const [splitError, setSplitError] = useState<{ code: ApiErrorCode; message?: string } | null>(
     null
   );
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+
+  // Warn before closing/reloading if unsaved task hour estimates exist.
+  useEffect(() => {
+    const hasUnsavedDrafts = Array.from(drafts.values()).some((v) => v.trim().length > 0);
+    if (!hasUnsavedDrafts) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [drafts]);
 
   if (!hydrated) {
     return (
@@ -63,7 +92,7 @@ function TeamPlanner() {
   }
   const loads = checkCapacity(brief.tasks, brief.team, estimates);
   const updateEstimate = (id: string, value: string) =>
-    setDrafts(previous => new Map(previous).set(id, value));
+    setDrafts((previous) => new Map(previous).set(id, value));
 
   const addSkill = () => {
     const cleaned = skillInput.trim();
@@ -72,11 +101,23 @@ function TeamPlanner() {
     setSkillInput("");
   };
 
+  const handleHoursChange = (value: string) => {
+    setHoursPerWeek(value);
+    if (hoursError) {
+      setHoursError(parseWeeklyHours(value) === null ? "Enter between 1 and 80 hours per week." : null);
+    }
+  };
+
   const handleAddMember = (event: FormEvent) => {
     event.preventDefault();
     const trimmedName = name.trim();
-    const hours = Number(hoursPerWeek);
-    if (!trimmedName || !Number.isFinite(hours) || hours < 0) return;
+    const hours = parseWeeklyHours(hoursPerWeek);
+    if (hours === null) {
+      setHoursError("Enter between 1 and 80 hours per week.");
+      return;
+    }
+    if (!trimmedName) return;
+    setHoursError(null);
 
     const pendingSkill = skillInput.trim();
     const finalSkills =
@@ -97,9 +138,12 @@ function TeamPlanner() {
     show(`Added ${trimmedName}`);
   };
 
-  const removeMember = (memberId: string) => {
-    const nextTeam = brief.team.filter((m) => m.id !== memberId);
+  const confirmRemoveMember = () => {
+    if (!removeTarget) return;
+    const nextTeam = brief.team.filter((m) => m.id !== removeTarget.id);
     dispatch({ type: "SET_TEAM", team: nextTeam });
+    show(`Removed ${removeTarget.name}`);
+    setRemoveTarget(null);
   };
 
   const handleSplitWork = async () => {
@@ -137,7 +181,10 @@ function TeamPlanner() {
       const parsed = TeamSplitResponseSchema.safeParse(data);
       const report = parsed.success && validateTasks(parsed.data.tasks, brief.points, brief.team);
       if (!report || report.rejected.length || !report.tasks.length) {
-        setSplitError({ code: "AI_INVALID", message: "Task references need review. Your current tasks are unchanged." });
+        setSplitError({
+          code: "AI_INVALID",
+          message: "Task references need review. Your current tasks are unchanged.",
+        });
         return;
       }
       dispatch({ type: "SET_TASKS", tasks: report.tasks, base: brief });
@@ -166,37 +213,49 @@ function TeamPlanner() {
   };
 
   const unassignedOrHold = brief.tasks.filter((t) => t.onHold || !t.ownerId);
+  const splitDisabledReason =
+    confirmedPoints.length === 0
+      ? "Confirm at least one requirement in Review first."
+      : brief.team.length === 0
+        ? "Add yourself or a collaborator below to enable splitting."
+        : null;
 
   return (
     <section className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:space-y-8">
       <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1.5">
-          <p className="font-sub text-xs uppercase tracking-widest text-muted-foreground">
-            Team Split
+          <p className="font-sub text-sm font-semibold uppercase tracking-widest text-primary">
+            Work &amp; Collaborator Split
           </p>
           <h1 className="font-display text-3xl font-bold text-foreground sm:text-4xl">
             Assign confirmed work
           </h1>
-          <p className="font-sans text-base text-muted-foreground">
-            Add team members with skills and weekly hours, then split confirmed requirements into
-            lanes. Choose Lock or Flex in Review to release pending work.
+          <p className="max-w-2xl font-sans text-base text-muted-foreground">
+            Building solo or splitting scope with a collaborator? Add skills and weekly hours to
+            map confirmed requirements into build lanes. Choose Lock or Flex in Review to release
+            pending work.
           </p>
         </div>
-        <Button
-          type="button"
-          variant="primary"
-          disabled={splitting || confirmedPoints.length === 0 || brief.team.length === 0}
-          onClick={() => void handleSplitWork()}
-        >
-          <Split aria-hidden="true" className="size-4" />
-          {splitting ? "Splitting work..." : "Split work"}
-        </Button>
+        <div className="flex flex-col items-start gap-1.5 sm:items-end">
+          <Button
+            type="button"
+            variant="primary"
+            disabled={splitting || confirmedPoints.length === 0 || brief.team.length === 0}
+            onClick={() => void handleSplitWork()}
+          >
+            <Split aria-hidden="true" className="size-4" />
+            {splitting ? "Splitting work..." : "Split work"}
+          </Button>
+          {splitDisabledReason ? (
+            <p className="font-sans text-sm text-muted-foreground">{splitDisabledReason}</p>
+          ) : null}
+        </div>
       </header>
 
       {confirmedPoints.length === 0 ? (
         <EmptyState
           title="No confirmed points to split yet"
-          description="Confirm requirements in Review or Interview before splitting work across the team."
+          description="Confirm requirements in Review or Interview before splitting work."
           action={
             <GlassButton variant="primary" href="/review">
               Go to Review
@@ -205,12 +264,14 @@ function TeamPlanner() {
         />
       ) : null}
 
-      <Card className="space-y-4 rounded-xl p-5 sm:p-6">
-        <h2 className="font-sub text-lg font-semibold text-foreground">Add team member</h2>
-        <form onSubmit={handleAddMember} className="space-y-4">
+      <Card className="space-y-4 p-5 sm:p-6">
+        <h2 className="font-sub text-lg font-semibold text-foreground">
+          Add yourself or a collaborator
+        </h2>
+        <form onSubmit={handleAddMember} className="space-y-4" noValidate>
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
-              <label htmlFor="member-name" className="block font-sans text-sm font-medium">
+              <label htmlFor="member-name" className="block font-sub text-sm font-medium text-foreground">
                 Name
               </label>
               <Input
@@ -222,21 +283,28 @@ function TeamPlanner() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="member-hours" className="block font-sans text-sm font-medium">
+              <label htmlFor="member-hours" className="block font-sub text-sm font-medium text-foreground">
                 Hours per week
               </label>
               <Input
                 id="member-hours"
                 type="number"
-                min={0}
+                min={1}
                 max={80}
                 value={hoursPerWeek}
-                onChange={(e) => setHoursPerWeek(e.target.value)}
+                aria-invalid={Boolean(hoursError)}
+                aria-describedby={hoursError ? "member-hours-error" : undefined}
+                onChange={(e) => handleHoursChange(e.target.value)}
               />
+              {hoursError ? (
+                <p id="member-hours-error" className="font-sans text-sm text-destructive">
+                  {hoursError}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="member-skill" className="block font-sans text-sm font-medium">
+              <label htmlFor="member-skill" className="block font-sub text-sm font-medium text-foreground">
                 Skills
               </label>
               <div className="flex gap-2">
@@ -299,7 +367,7 @@ function TeamPlanner() {
                     <p className="font-sans text-base font-semibold text-foreground">
                       {member.name}
                     </p>
-                    <p className="font-sans text-xs text-muted-foreground">
+                    <p className="font-sans text-sm text-muted-foreground">
                       {member.hoursPerWeek} hrs/week
                     </p>
                   </div>
@@ -316,7 +384,7 @@ function TeamPlanner() {
                   variant="ghost"
                   size="icon"
                   aria-label={`Remove ${member.name}`}
-                  onClick={() => removeMember(member.id)}
+                  onClick={() => setRemoveTarget(member)}
                 >
                   <Trash2 aria-hidden="true" className="size-4" />
                 </Button>
@@ -331,7 +399,8 @@ function TeamPlanner() {
           <h2 className="font-sub text-lg font-semibold">Weekly workload</h2>
           <p id="estimate-help" className="text-sm text-muted-foreground">
             Enter hours in 15-minute steps. Leave unknown estimates blank. Held and unassigned tasks
-            don’t count toward anyone’s week. Estimates reset when you leave this page or generate a new split.
+            don&rsquo;t count toward anyone&rsquo;s week. Estimates are temporary and reset when you
+            leave this page or generate a new split.
           </p>
         </div>
       )}
@@ -367,26 +436,37 @@ function TeamPlanner() {
                     setDraggedTaskId(null);
                   }
                 }}
-                className="flex flex-col gap-3 rounded-xl p-5"
+                className="flex flex-col gap-3 p-5"
               >
                 <div className="flex items-baseline justify-between gap-2 border-b border-border pb-3">
                   <h3 className="font-sub text-base font-semibold text-foreground">
                     {member.name}
                   </h3>
-                  <span className="font-sans text-xs text-muted-foreground">
+                  <span className="font-sans text-sm text-muted-foreground">
                     {laneTasks.length} {laneTasks.length === 1 ? "task" : "tasks"} ·{" "}
                     {member.hoursPerWeek}h/wk
                   </span>
                 </div>
                 {laneTasks.length > 0 && (
-                  <p role="status" aria-label={`Weekly workload for ${member.name}`}
-                    className={load.overBy ? "text-sm font-semibold text-destructive" : "text-sm text-foreground"}>
-                    {load.knownHours} of {member.hoursPerWeek} h · {load.overBy
+                  <p
+                    role="status"
+                    aria-label={`Weekly workload for ${member.name}`}
+                    className={
+                      load.overBy
+                        ? "text-sm font-semibold text-destructive"
+                        : "text-sm text-foreground"
+                    }
+                  >
+                    {load.knownHours} of {member.hoursPerWeek} h ·{" "}
+                    {load.overBy
                       ? `${load.overBy} h over${load.missing.length ? " or more" : ""}`
-                      : load.missing.length ? "Capacity unverified"
-                      : load.knownHours === member.hoursPerWeek ? "At capacity"
-                      : `${member.hoursPerWeek - load.knownHours} h available`}
-                    {load.missing.length > 0 && ` · ${load.missing.length} estimate${load.missing.length === 1 ? "" : "s"} missing`}
+                      : load.missing.length
+                        ? "Capacity unverified"
+                        : load.knownHours === member.hoursPerWeek
+                          ? "At capacity"
+                          : `${member.hoursPerWeek - load.knownHours} h available`}
+                    {load.missing.length > 0 &&
+                      ` · ${load.missing.length} estimate${load.missing.length === 1 ? "" : "s"} missing`}
                   </p>
                 )}
                 {laneTasks.length === 0 ? (
@@ -420,13 +500,13 @@ function TeamPlanner() {
                 setDraggedTaskId(null);
               }
             }}
-            className="flex flex-col gap-3 rounded-xl p-5"
+            className="flex flex-col gap-3 p-5"
           >
             <div className="flex items-baseline justify-between gap-2 border-b border-border pb-3">
               <h3 className="font-sub text-base font-semibold text-foreground">
                 On hold &amp; Unassigned
               </h3>
-              <span className="font-sans text-xs text-muted-foreground">
+              <span className="font-sans text-sm text-muted-foreground">
                 {unassignedOrHold.length}
               </span>
             </div>
@@ -450,6 +530,26 @@ function TeamPlanner() {
           </Card>
         </div>
       ) : null}
+
+      <Dialog open={removeTarget !== null} onOpenChange={(o) => !o && setRemoveTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove {removeTarget?.name}?</DialogTitle>
+            <DialogDescription>
+              Any tasks currently assigned to {removeTarget?.name} will move to On hold &amp;
+              Unassigned.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setRemoveTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="button" variant="destructive" onClick={confirmRemoveMember}>
+              Remove member
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
@@ -481,10 +581,10 @@ function TaskCard({
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-sans text-xs font-semibold text-muted-foreground">{task.id}</span>
+        <span className="font-sans text-sm font-semibold text-muted-foreground">{task.id}</span>
         {task.onHold ? <StatusChip status="on_hold" /> : null}
       </div>
-      <p className="font-sans text-sm font-medium text-foreground">{task.title}</p>
+      <p className="font-sans text-base font-medium text-foreground">{task.title}</p>
       <div className="flex flex-wrap gap-1.5">
         {task.pointIds.map((pid) => (
           <Chip key={pid} variant="outline">
@@ -493,25 +593,38 @@ function TaskCard({
         ))}
       </div>
       {task.onHold && task.reason ? (
-        <p className="font-sans text-xs text-muted-foreground">
+        <p className="font-sans text-sm text-muted-foreground">
           <strong className="font-semibold text-foreground">Blocking reason:</strong> {task.reason}
         </p>
       ) : null}
       {!task.onHold ? (
-        <div className="space-y-1 pt-1">
-          <label htmlFor={`estimate-${task.id}`} className="block text-xs font-medium text-muted-foreground">
+        <div className="space-y-2 pt-1">
+          <label
+            htmlFor={`estimate-${task.id}`}
+            className="block font-sub text-sm font-medium text-foreground"
+          >
             Estimated hours for {task.id}
           </label>
-          <Input id={`estimate-${task.id}`} type="number" min={0} step={0.25} inputMode="decimal"
-            placeholder="Unknown" value={estimate} aria-invalid={invalid}
+          <Input
+            id={`estimate-${task.id}`}
+            type="number"
+            min={0}
+            step={0.25}
+            inputMode="decimal"
+            placeholder="Unknown"
+            value={estimate}
+            aria-invalid={invalid}
             aria-describedby={invalid ? `estimate-error-${task.id}` : "estimate-help"}
-            onChange={event => onEstimate(task.id, event.target.value)} />
-          {invalid && <p className="text-sm text-destructive" id={`estimate-error-${task.id}`}>
-            Enter zero or more hours in steps of 0.25.
-          </p>}
+            onChange={(event) => onEstimate(task.id, event.target.value)}
+          />
+          {invalid && (
+            <p className="text-sm text-destructive" id={`estimate-error-${task.id}`}>
+              Enter zero or more hours in steps of 0.25.
+            </p>
+          )}
           <label
             htmlFor={`assign-${task.id}`}
-            className="block font-sans text-xs font-medium text-muted-foreground"
+            className="block font-sub text-sm font-medium text-foreground"
           >
             Assign {task.id}
           </label>
@@ -519,7 +632,7 @@ function TaskCard({
             id={`assign-${task.id}`}
             value={task.ownerId ?? ""}
             onChange={(e) => onReassign(e.target.value || null)}
-            className="h-11 w-full rounded-lg border border-input bg-card px-3 font-sans text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-11 w-full rounded-xl border border-input bg-card/85 px-3 font-sans text-base text-foreground backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="">Unassigned</option>
             {team.map((m) => (

@@ -3,10 +3,10 @@
 import "./dashboard.css";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, Sparkles } from "lucide-react";
 import { SAMPLE_BRIEF, useBriefs } from "@/engine/store/BriefProvider";
 import { GlassButton } from "@/components/glass/GlassButton";
-import { UnderConstruction } from "@/components/wip/UnderConstruction";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -24,11 +24,26 @@ import { briefClarity, computeStats, deriveStage, stageHref } from "./briefMeta"
 
 type SortKey = "updated" | "clarity";
 
+const ROADMAP_ITEMS = [
+  {
+    title: "Scope Creep Check",
+    summary: "Compare new client asks against your approved brief before quoting extras.",
+  },
+  {
+    title: "Client Live Link",
+    summary: "Send clients a read-only link so they can sign off or flag edits directly.",
+  },
+  {
+    title: "Voice & Chat Intake",
+    summary: "Drop in a voice note or WhatsApp/Slack export instead of pasting text.",
+  },
+] as const;
+
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <li className="stroke-card bg-card px-4 py-3">
-      <p className="font-sans text-xs text-muted-foreground">{label}</p>
-      <p className="font-display text-2xl font-bold leading-8 text-foreground">{value}</p>
+    <li className="stroke-card px-4 py-3.5">
+      <p className="font-sans text-sm text-muted-foreground">{label}</p>
+      <p className="mt-0.5 font-display text-2xl font-bold leading-8 text-foreground">{value}</p>
     </li>
   );
 }
@@ -48,7 +63,12 @@ export function DashboardView() {
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const filtered = needle
-      ? briefs.filter((b) => b.title.toLowerCase().includes(needle))
+      ? briefs.filter((b) => {
+          const { who, action, byWhen } = b.state.intake;
+          return [b.title, who, action, byWhen, b.state.request].some((field) =>
+            field.toLowerCase().includes(needle)
+          );
+        })
       : briefs;
     if (sort === "clarity") {
       return [...filtered].sort((a, b) => briefClarity(b.state) - briefClarity(a.state));
@@ -101,13 +121,21 @@ export function DashboardView() {
             Your briefs
           </h1>
           <p className="font-sans text-base text-muted-foreground">
-            Turn client requests into clear briefs. Everything stays in this browser.
+            Turn messy client messages into quote-ready briefs. Everything stays in this browser.
           </p>
         </div>
-        <GlassButton variant="primary" onClick={startNew}>
-          <Plus aria-hidden="true" className="size-4" />
-          New brief
-        </GlassButton>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {briefs.length > 0 ? (
+            <GlassButton variant="glass" onClick={trySample}>
+              <Sparkles aria-hidden="true" className="size-4 text-primary" />
+              Try demo brief
+            </GlassButton>
+          ) : null}
+          <GlassButton variant="primary" onClick={startNew}>
+            <Plus aria-hidden="true" className="size-4" />
+            New brief
+          </GlassButton>
+        </div>
       </div>
 
       {!hydrated ? (
@@ -124,10 +152,11 @@ export function DashboardView() {
           </div>
         </div>
       ) : briefs.length === 0 ? (
-        <Card className="items-start gap-4 p-6">
-          <h2 className="font-sub text-lg text-foreground">Start your first brief</h2>
+        <Card surface="glass" className="items-start gap-4 p-6">
+          <h2 className="font-sub text-xl font-semibold text-foreground">Start your first brief</h2>
           <p className="max-w-prose font-sans text-base text-muted-foreground">
-            Paste a client request and BriefReady shows what is confirmed, unclear or missing.
+            Paste a client request and BriefReady shows what is confirmed, unclear or missing — and
+            tracks your progress toward the 80% clarity target.
           </p>
           <div className="flex flex-wrap gap-3">
             <GlassButton variant="primary" onClick={startNew}>
@@ -156,18 +185,18 @@ export function DashboardView() {
               <Input
                 type="search"
                 aria-label="Search briefs by title"
-                placeholder="Search briefs"
+                placeholder="Search by client, project, or deadline"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                className="h-11 pl-10"
+                className="pl-10"
               />
             </div>
-            <label className="flex items-center gap-2 font-sans text-sm text-muted-foreground">
+            <label className="flex items-center gap-2 font-sans text-sm font-medium text-muted-foreground">
               Sort by
               <select
                 value={sort}
                 onChange={(event) => setSort(event.target.value as SortKey)}
-                className="h-11 rounded-full border border-input bg-card px-4 font-sans text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-11 rounded-full border border-input bg-card/85 px-4 font-sans text-sm text-foreground backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="updated">Last edited</option>
                 <option value="clarity">Clarity</option>
@@ -216,7 +245,6 @@ export function DashboardView() {
               value={renameValue}
               maxLength={120}
               onChange={(event) => setRenameValue(event.target.value)}
-              className="h-11"
             />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setRenameId(null)}>
@@ -241,10 +269,7 @@ export function DashboardView() {
             <Button variant="outline" onClick={() => setDeleteId(null)}>
               Cancel
             </Button>
-            <Button
-              onClick={confirmDelete}
-              className="bg-destructive text-card hover:bg-destructive/90"
-            >
+            <Button variant="destructive" onClick={confirmDelete}>
               Delete brief
             </Button>
           </DialogFooter>
@@ -252,13 +277,26 @@ export function DashboardView() {
       </Dialog>
 
       <section id="coming-round-3" aria-labelledby="coming-round-3-heading" className="mt-10 space-y-4">
-        <h2 id="coming-round-3-heading" className="font-sub text-xl font-bold text-foreground">
-          Coming in Round 3
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="coming-round-3-heading" className="font-sub text-xl font-bold text-foreground">
+            Coming in Round 3
+          </h2>
+          <Badge variant="outline" className="text-xs">
+            Planned roadmap
+          </Badge>
+        </div>
         <div className="grid gap-4 md:grid-cols-3">
-          <UnderConstruction feature="scope-check" />
-          <UnderConstruction feature="client-link" />
-          <UnderConstruction feature="intake-import" />
+          {ROADMAP_ITEMS.map((item) => (
+            <Card key={item.title} surface="glass" className="gap-2 p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-sub text-base font-semibold text-foreground">{item.title}</h3>
+                <Badge variant="secondary">Soon</Badge>
+              </div>
+              <p className="font-sans text-sm leading-relaxed text-muted-foreground">
+                {item.summary}
+              </p>
+            </Card>
+          ))}
         </div>
       </section>
     </section>

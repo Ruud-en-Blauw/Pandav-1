@@ -105,10 +105,10 @@ describe("ReviewPage", () => {
         ...p, status: "unclear", evidence: p.id === "P1" ? p.evidence : { source: "request", quote: "Missing phrase" },
       } : p) };
     render(wrap(<ReviewPage />, pending));
-    const confirm = await screen.findByRole("button", { name: "Confirm P1 from quote" });
-    expect(screen.queryByRole("button", { name: "Confirm P2 from quote" })).toBeNull();
+    const confirm = await screen.findByRole("button", { name: "Confirm from quote (P1)" });
+    expect(screen.queryByRole("button", { name: "Confirm from quote (P2)" })).toBeNull();
     fireEvent.click(confirm);
-    expect(screen.queryByRole("button", { name: "Confirm P1 from quote" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Confirm from quote (P1)" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Confirmed (2)" })).toBeTruthy();
   });
 

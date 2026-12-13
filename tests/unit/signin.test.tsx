@@ -88,9 +88,12 @@ describe("/signin", () => {
     );
   });
 
-  it("shows the Simulated sign-in badge in demo mode and renders providers from useAuth", () => {
+  it("shows the Simulated sign-in badge before provider links in demo mode and renders providers from useAuth", () => {
     render(<SignInPage />);
-    expect(screen.getByText("Simulated sign-in")).toBeTruthy();
+    const badge = screen.getByText("Simulated sign-in");
+    const firstProvider = screen.getAllByRole("link", { name: /^Continue with .* \(demo\)$/ })[0];
+    expect(badge).toBeTruthy();
+    expect(Boolean(badge.compareDocumentPosition(firstProvider) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(screen.getAllByRole("link", { name: /^Continue with .* \(demo\)$/ })).toHaveLength(2);
   });
 

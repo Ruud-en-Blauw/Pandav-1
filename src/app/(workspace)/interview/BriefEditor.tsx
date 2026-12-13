@@ -190,7 +190,7 @@ export function BriefEditor({
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-sans text-xs text-muted-foreground">
+                            <span className="font-sans text-sm font-medium text-muted-foreground">
                               {point.id}
                             </span>
                             <StatusChip
@@ -201,7 +201,7 @@ export function BriefEditor({
                               {PRIORITY_LABEL[point.priority] ?? point.priority}
                             </Badge>
                             {point.status !== "confirmed" && (
-                              <span className="rounded-full bg-unclear-bg px-2 py-0.5 font-sans text-xs font-medium text-unclear-fg">
+                              <span className="rounded-full bg-unclear-bg px-2.5 py-0.5 font-sans text-xs font-medium text-unclear-fg">
                                 To be confirmed
                               </span>
                             )}
@@ -318,7 +318,7 @@ export function BriefEditor({
             </div>
           )}
 
-          <p className="mt-4 font-sans text-xs text-muted-foreground">
+          <p className="mt-4 font-sans text-sm text-muted-foreground">
             Checked items reset when you reload.
           </p>
         </Card>
