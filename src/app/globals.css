@@ -35,11 +35,11 @@
   --color-status-missing: var(--status-missing);
   --color-brand-amber: var(--brand-amber);
   --color-elevated: var(--elevated);
-  --font-display: 'Capri', var(--font-cormorant), serif;
-  --font-accent: 'Red Velvet', var(--font-pinyon), cursive;
-  --font-sub: var(--font-montserrat), 'Montserrat', sans-serif;
-  --font-sans: var(--font-source-sans), 'Source Sans 3', system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-display: 'Capri', 'Cormorant Garamond Variable', serif;
+  --font-accent: 'Red Velvet', 'Pinyon Script', cursive;
+  --font-sub: 'Montserrat Variable', 'Montserrat', sans-serif;
+  --font-sans: 'Source Sans 3 Variable', 'Source Sans 3', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
   /* Legacy aliases so existing call sites keep working until pages are restyled. */
   --font-heading: var(--font-display);
   --font-subhead: var(--font-sub);

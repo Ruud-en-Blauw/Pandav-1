@@ -13,7 +13,7 @@ The v1 wire types stay in `src/engine/types.ts`. Import pure operations from `@/
 
 `planningPoints` selects confirmed goals, scope and features for a proposed split. A proposal with an unset commitment remains held until review. The team route accepts legacy mixed-status inputs for compatibility. New callers send confirmed points only. `validateTasks` checks returned proposals against the full graph and exposes rejected records separately.
 
-Pass a local `ReadonlyMap<string, number>` of reviewed one-week estimates keyed by task ID. Discard estimates when proposals change. Missing estimates leave capacity unverified. Known overflow remains visible. Estimates do not enter v1. The UI cannot certify capacity from task titles.
+Team Split passes reviewed one-week estimates to `checkCapacity` as a local `ReadonlyMap<string, number>` keyed by task ID. The page accepts quarter-hour increments. Reassignment keeps the estimate. Leaving the planner, switching briefs or successfully replacing a proposal clears it. Failed splits preserve the current estimates. Missing or invalid values keep capacity unverified, and known overflow remains visible. Estimates never enter v1 or the provider request.
 
 `preparePlanPrompt` checks the current approval, receipts, corrections and dependencies. Only eligible work may become instructions. Review generated files manually before sharing. The JSON recovery download contains private answers and stays separate. The existing browser collection format and legacy migration are preserved. Conflicts pause autosave. Browser storage has no atomic cross-tab writes.
 

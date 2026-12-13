@@ -88,4 +88,4 @@ See [.env.example](./.env.example). Never commit `.env.local` or any secret.
 - **Input limits:** Extraction requests are capped at 8,000 characters; follow-up answers at 2,000 characters.
 - **Local-only persistence:** Briefs are stored in browser `localStorage` (`briefready:v2`) with no server database or multi-user sync.
 - **Human review required:** Quote matching confirms provenance, not semantic correctness; users can edit every field before exporting.
-- **Task estimates:** Effort estimates are outside the v1 contract and must be supplied per task ID when checking weekly capacity.
+- **Weekly workload** — In Team Split, enter estimated hours in quarter-hour steps. Reassign a task to move its estimate between people. A blank means unknown, while zero means no effort. Held and unassigned work stays outside each person's load. Estimates reset on leaving the page or generating a new split and stay outside saved briefs and exports.
