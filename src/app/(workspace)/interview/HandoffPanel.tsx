@@ -9,7 +9,7 @@ import {
   contextToMarkdown,
   preparePlanPrompt,
 } from "@/engine";
-import { useBrief } from "@/engine/store/BriefProvider";
+import { SAMPLE_BRIEF, useBrief } from "@/engine/store/BriefProvider";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { Card } from "@/components/ui/card";
 import {
@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/tabs";
 import { UnderConstruction } from "@/components/wip/UnderConstruction";
 import { useToast } from "@/components/ui/Toast";
+import { TokenEstimator } from "./TokenEstimator";
 
 type ExportSpec = {
   id: string;
@@ -51,6 +52,9 @@ export function HandoffPanel() {
   const [scopeCheckMessage, setScopeCheckMessage] = useState<string | null>(null);
 
   const prompt = preparePlanPrompt(brief);
+  const isBakeryDraft = !prompt.allowed && brief.request === SAMPLE_BRIEF.request &&
+    brief.questions.length === 0 && brief.readback.corrections.length === 0 &&
+    JSON.stringify(brief.points) === JSON.stringify(SAMPLE_BRIEF.points);
   const exportsList: ExportSpec[] = [
     {
       id: "brief-md",
@@ -187,12 +191,15 @@ export function HandoffPanel() {
 
           {exportsList.map((item) => {
             const isJson = item.id === "brief-json";
+            const isPlanPrompt = item.id === "plan-prompt-md";
             const copied = copiedId === item.id;
             return (
               <TabsContent key={item.id} value={item.id} className="pt-4">
                 {isJson && <p>Private backup with the original request and answers. Keep this file separate.</p>}
                 <div className="relative">
-                  <div className="absolute top-2 right-2 z-10 flex gap-2">
+                  <div className={isPlanPrompt
+                    ? "mb-2 flex flex-wrap justify-end gap-2"
+                    : "absolute top-2 right-2 z-10 flex gap-2"}>
                     <GlassButton
                       variant="glass"
                       disabled={item.blocked}
@@ -201,6 +208,10 @@ export function HandoffPanel() {
                       {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
                       {copied ? "Copied" : "Copy"}
                     </GlassButton>
+                    {isPlanPrompt && (
+                      <TokenEstimator activePrompt={prompt} isBakeryDraft={isBakeryDraft}
+                        onDownloadSample={(content) => handleDownload({ ...item, content })} />
+                    )}
                     <GlassButton
                       variant="square"
                       disabled={item.blocked}
@@ -214,7 +225,7 @@ export function HandoffPanel() {
                     tabIndex={0}
                     role="region"
                     aria-label={`${item.filename} preview`}
-                    className={`max-h-96 overflow-auto rounded-lg border border-border bg-background p-4 pt-16 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                    className={`max-h-96 overflow-auto rounded-lg border border-border bg-background p-4 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${isPlanPrompt ? "" : "pt-16"} ${
                       isJson
                         ? "font-mono text-[13px] leading-5"
                         : "font-sans text-sm leading-[22px] whitespace-pre-wrap"
