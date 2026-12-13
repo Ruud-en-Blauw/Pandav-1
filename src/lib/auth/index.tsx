@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { authjsAdapter } from "./authjsAdapter";
+import { betterAuthAdapter } from "./betterAuthAdapter";
 import { demoAdapter } from "./demoAdapter";
 import type {
   AuthAdapter,
@@ -27,9 +28,12 @@ export type AuthValue = {
   signOut: (opts?: SignOutOptions) => Promise<void>;
 };
 
-/** Auth.js only when NEXT_PUBLIC_AUTH_MODE === "authjs". Everything else is the simulated demo. */
+/** Better Auth or Auth.js when NEXT_PUBLIC_AUTH_MODE is set. Everything else is the simulated demo. */
 export function getAuthAdapter(): AuthAdapter {
-  return process.env.NEXT_PUBLIC_AUTH_MODE === "authjs" ? authjsAdapter : demoAdapter;
+  const mode = process.env.NEXT_PUBLIC_AUTH_MODE;
+  if (mode === "better-auth") return betterAuthAdapter;
+  if (mode === "authjs") return authjsAdapter;
+  return demoAdapter;
 }
 
 // Tracks whether the first refresh of an adapter finished (authjs needs a network round trip).
