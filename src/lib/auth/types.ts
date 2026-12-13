@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export type AuthProviderId = "google" | "github" | "email";
-export type AuthMode = "demo" | "authjs";
+export type AuthMode = "demo" | "authjs" | "better-auth";
 
 export const AUTH_PROVIDER_IDS = ["google", "github", "email"] as const satisfies readonly AuthProviderId[];
 
@@ -14,7 +14,7 @@ export const SessionSchema = z.object({
     initials: z.string().regex(/^[A-Z]{1,2}$/),
   }),
   provider: z.enum(AUTH_PROVIDER_IDS),
-  mode: z.enum(["demo", "authjs"]),
+  mode: z.enum(["demo", "authjs", "better-auth"]),
 });
 
 export type Session = z.infer<typeof SessionSchema>;

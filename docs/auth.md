@@ -23,3 +23,17 @@ Default mode is a fully simulated demo sign-in. It uses sessionStorage only: no 
 ## Approval required
 
 Enabling Auth.js adds real accounts and cookies. That changes SoT section 2.6 (no accounts, no DB, no logging of request text). It needs approval from Hardhik and Divyansh Raj before it is turned on in any deployed environment.
+
+## Switching to Better Auth (Google & general OAuth)
+
+Better Auth is wired in stateless cookie-session mode (`session.cookieCache`, no database required):
+
+1. Server config: `src/lib/betterAuth.ts` (enables `google` and `github` when their client ID/secret env vars are set).
+2. Catch-all route: `src/app/api/auth/[...all]/route.ts`.
+3. Client adapter: `src/lib/auth/betterAuthAdapter.ts`, activated when `NEXT_PUBLIC_AUTH_MODE=better-auth`.
+4. Set env vars in `.env.local` and Vercel (never commit secrets):
+   - `NEXT_PUBLIC_AUTH_MODE=better-auth`
+   - `BETTER_AUTH_SECRET` (32+ random chars)
+   - `BETTER_AUTH_URL` (`http://localhost:3000` locally, or your Vercel URL in prod)
+   - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (callback: `<BETTER_AUTH_URL>/api/auth/callback/google`)
+   - `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` (optional, callback: `<BETTER_AUTH_URL>/api/auth/callback/github`)
