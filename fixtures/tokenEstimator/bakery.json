@@ -1,0 +1,14 @@
+{
+  "title": "Rosie’s Bakery",
+  "inputTokens": {
+    "gpt": 244,
+    "claude": 256,
+    "deepseek": 239,
+    "gemini": 248
+  },
+  "outputBudgets": {
+    "Short": 256,
+    "Standard": 768,
+    "Detailed": 1536
+  }
+}
