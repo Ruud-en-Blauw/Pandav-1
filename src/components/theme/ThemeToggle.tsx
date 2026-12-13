@@ -6,9 +6,9 @@ import { useTheme, type Theme } from "./ThemeProvider";
 
 const NEXT: Record<Theme, Theme> = { light: "dark", dark: "system", system: "light" };
 const NEXT_LABEL: Record<Theme, string> = {
-  light: "Switch to dark theme",
-  dark: "Switch to system theme",
-  system: "Switch to light theme",
+  light: "Theme: Light (switch to dark theme)",
+  dark: "Theme: Dark (switch to system theme)",
+  system: "Theme: System (switch to light theme)",
 };
 
 const ICON =
@@ -25,13 +25,21 @@ export function ThemeToggle({ className }: { className?: string }) {
       title={NEXT_LABEL[theme]}
       onClick={() => setTheme(NEXT[theme])}
       className={cn(
-        "relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-[var(--glass)] text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none",
+        "glass relative inline-flex size-11 shrink-0 items-center justify-center rounded-full text-foreground outline-none transition-colors hover:bg-card/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none",
         className,
       )}
     >
       <Sun aria-hidden="true" className={cn(ICON, show("light"))} />
       <Moon aria-hidden="true" className={cn(ICON, show("dark"))} />
       <Monitor aria-hidden="true" className={cn(ICON, show("system"))} />
+      {theme === "system" ? (
+        <span
+          aria-hidden="true"
+          className="absolute -bottom-0.5 right-0.5 rounded-full bg-primary px-1 text-[9px] font-bold leading-tight text-primary-foreground"
+        >
+          Auto
+        </span>
+      ) : null}
     </button>
   );
 }

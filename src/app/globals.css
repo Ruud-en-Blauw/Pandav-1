@@ -64,6 +64,7 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
   --color-glass-highlight: var(--glass-highlight);
+  --color-glass-border: var(--glass-border);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -111,25 +112,17 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
-  --glass-tint: 0.72;
-  --glass-frost: 0.4;
-  --glass-blur: 9px;
-  --glass-saturate: 1.4;
-  --glass-refraction: 1.5;
-  --glass-depth: 0.8;
-  --glass-bezel: 0.15;
-  --glass-light: 225;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground font-sans antialiased;
-  }
   html {
-    @apply font-sans;
+    @apply font-sans text-[16px];
+  }
+  body {
+    @apply bg-background text-foreground font-sans text-base leading-relaxed antialiased;
   }
   h1,
   h2 {
@@ -143,69 +136,77 @@
   }
 }
 
-@layer components {
-  .glass {
-    position: relative;
-    --input: color-mix(in oklch, var(--foreground) 18%, transparent);
-    --border: color-mix(in oklch, var(--foreground) 12%, transparent);
-  }
-}
-
+/* Pure CSS frosted glass surfaces (zero WebGL, zero SVG displacement). */
 @layer utilities {
   .glass {
+    position: relative;
     background: var(--glass);
-    border-color: var(--border);
-    box-shadow: var(--glass-shadow);
-    -webkit-backdrop-filter: var(--glass-filter, blur(18px) saturate(1.4));
-    backdrop-filter: var(--glass-filter, blur(18px) saturate(1.4));
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 0 var(--glass-highlight);
+    -webkit-backdrop-filter: blur(18px) saturate(1.55);
+    backdrop-filter: blur(18px) saturate(1.55);
   }
   .glass-thick {
-    --glass-frost: 1;
-    --glass-blur: 14px;
+    background: var(--glass-thick);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 0 var(--glass-highlight);
+    -webkit-backdrop-filter: blur(24px) saturate(1.65);
+    backdrop-filter: blur(24px) saturate(1.65);
   }
 
-@supports not (backdrop-filter: blur(1px)) {
-  .glass {
-    background: color-mix(in oklab, var(--card) 92%, transparent);
-  }
-}
-
-@supports not (backdrop-filter: url(#a)) {
-  .glass::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    box-shadow: inset 0 1px 0 0 var(--glass-highlight);
-    pointer-events: none;
+  @supports not (backdrop-filter: blur(1px)) {
+    .glass,
+    .glass-thick {
+      background: color-mix(in oklab, var(--card) 94%, transparent);
     }
   }
 }
 
-/* Content cards: calm SaaS surface. 1px border, soft shadow in light, none in dark
-   (bg-card on bg-background carries the elevation). Overrides .glass. */
+/* Content cards: frosted-tinted studio surface with crisp hairline border and subtle depth. */
 @layer utilities {
   .stroke-card {
-    border: 1px solid var(--border);
+    border: 1px solid var(--glass-border);
     border-radius: var(--radius-xl);
-    background: var(--card);
-    box-shadow: 0 1px 2px rgba(28, 25, 23, 0.06), 0 4px 16px rgba(28, 25, 23, 0.05);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    background: color-mix(in oklab, var(--card) 86%, transparent);
+    box-shadow:
+      0 1px 2px rgba(25, 22, 20, 0.05),
+      0 8px 24px -8px rgba(25, 22, 20, 0.08),
+      inset 0 1px 0 0 var(--glass-highlight);
+    -webkit-backdrop-filter: blur(12px) saturate(1.3);
+    backdrop-filter: blur(12px) saturate(1.3);
   }
   .dark .stroke-card {
-    box-shadow: none;
+    background: color-mix(in oklab, var(--card) 82%, transparent);
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.22),
+      inset 0 1px 0 0 var(--glass-highlight);
   }
   .stroke-card-interactive {
     transition: box-shadow 200ms ease-out, border-color 200ms ease-out, transform 200ms ease-out;
   }
   .stroke-card-interactive:hover {
-    border-color: color-mix(in oklab, var(--foreground) 20%, transparent);
-    box-shadow: 0 2px 4px rgba(28, 25, 23, 0.07), 0 8px 24px rgba(28, 25, 23, 0.09);
+    border-color: color-mix(in oklab, var(--primary) 38%, var(--border));
+    box-shadow:
+      0 4px 10px rgba(25, 22, 20, 0.08),
+      0 14px 32px -10px rgba(25, 22, 20, 0.12),
+      inset 0 1px 0 0 var(--glass-highlight);
   }
   .dark .stroke-card-interactive:hover {
-    box-shadow: none;
+    border-color: color-mix(in oklab, var(--primary) 42%, var(--border));
+    box-shadow:
+      0 6px 20px rgba(0, 0, 0, 0.36),
+      inset 0 1px 0 0 var(--glass-highlight);
   }
+}
+
+/* Subtle atmospheric frosted-canvas background layer for app & auth views. */
+.ambient-canvas {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(60rem 40rem at 8% -10%, var(--ambient-1), transparent 65%),
+    radial-gradient(50rem 36rem at 92% 8%, var(--ambient-2), transparent 62%),
+    radial-gradient(45rem 32rem at 55% 100%, var(--ambient-3), transparent 65%);
+  background-attachment: fixed;
 }
 
 /* ---------------------------------------------------------------------------

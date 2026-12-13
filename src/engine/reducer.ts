@@ -33,6 +33,7 @@ export type Action = { base?: Brief } & (
   | { type: "SET_TASKS"; tasks: Task[] }
   | { type: "REASSIGN_TASK"; taskId: string; ownerId: string | null }
   | { type: "SET_MODE"; pointId: string; mode: Mode }
+  | { type: "UPDATE_INTAKE"; intake: Brief["intake"] }
   | { type: "READBACK_APPROVE"; base: Brief }
 );
 export type BriefAction = Action;
@@ -240,6 +241,23 @@ export function tryApplyAction(state: Brief, action: Action, now = state.updated
         t.id === action.taskId ? { ...t, ownerId: action.ownerId } : t) };
       material = false;
       break;
+    case "UPDATE_INTAKE": {
+      const intake = {
+        who: action.intake.who.trim(),
+        action: action.intake.action.trim(),
+        byWhen: action.intake.byWhen.trim(),
+      };
+      if (
+        intake.who === state.intake.who &&
+        intake.action === state.intake.action &&
+        intake.byWhen === state.intake.byWhen
+      ) {
+        return unchanged;
+      }
+      next = { ...state, intake };
+      material = false;
+      break;
+    }
   }
   if (material) next = { ...next, readback: { ...next.readback, status: "draft" } };
   const brief = validateBrief({ ...next, updatedAt: now });

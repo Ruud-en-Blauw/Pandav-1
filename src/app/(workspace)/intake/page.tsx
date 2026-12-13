@@ -1,13 +1,22 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck } from "lucide-react";
+import { Pencil, ShieldCheck, Sparkles, X } from "lucide-react";
 import { SAMPLE_BRIEF, useBrief, useBriefs } from "@/engine/store/BriefProvider";
 import { ExtractResponseSchema } from "@/engine/api";
 import { tryApplyAction } from "@/engine/reducer";
 import type { Brief, Point } from "@/engine/types";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ErrorState, type ApiErrorCode } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,9 +32,24 @@ const MIN_LENGTH = 20;
 const MAX_LENGTH = 8000;
 
 const FIELDS = [
-  { key: "who", label: "Who", placeholder: "e.g. Rosie, owner of Rosie's Bakery" },
-  { key: "action", label: "Can do / wants", placeholder: "e.g. A website with online ordering" },
-  { key: "byWhen", label: "By when", placeholder: "e.g. Before the spring launch" },
+  {
+    key: "who",
+    label: "Who",
+    hint: "Client or business name (shown as the card title on your dashboard)",
+    placeholder: "e.g. Rosie, owner of Rosie's Bakery",
+  },
+  {
+    key: "action",
+    label: "Project summary",
+    hint: "One-line summary of what you are building",
+    placeholder: "e.g. Website with custom cake pre-orders",
+  },
+  {
+    key: "byWhen",
+    label: "By when",
+    hint: "Target launch date or deadline",
+    placeholder: "e.g. Before the spring launch",
+  },
 ] as const;
 
 type Intake = Brief["intake"];
@@ -35,17 +59,43 @@ type ExtractError = {
   message?: string;
 };
 
+type IntakeMachineState =
+  | { status: "idle" }
+  | { status: "editing" }
+  | { status: "confirming_reextract"; request: string; intake: Intake }
+  | { status: "extracting"; request: string; intake: Intake }
+  | { status: "error"; error: ExtractError; submission: { request: string; intake: Intake } };
+
 export default function IntakePage() {
   const { brief, dispatch, hydrated } = useBrief();
   const { activeId, createBrief } = useBriefs();
   const { show } = useToast();
   const router = useRouter();
-  const [editing, setEditing] = useState(false);
-  const [extracting, setExtracting] = useState(false);
-  const [extractError, setExtractError] = useState<ExtractError | null>(null);
-  const [lastSubmission, setLastSubmission] = useState<{ request: string; intake: Intake } | null>(
-    null
-  );
+
+  const [machine, setMachine] = useState<IntakeMachineState>({ status: "idle" });
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [detailsDraft, setDetailsDraft] = useState<Intake>(brief.intake);
+  const abortRef = useRef<AbortController | null>(null);
+  const demoCheckedRef = useRef(false);
+
+  const hasRequest = brief.request.trim().length > 0;
+  const isDemoBrief = hasRequest && brief.request === SAMPLE_BRIEF.request;
+
+  // Support /intake?demo=1 from Landing CTAs without breaking SSR or unit tests.
+  useEffect(() => {
+    if (!hydrated || demoCheckedRef.current) return;
+    demoCheckedRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("demo") === "1" && !hasRequest) {
+      if (activeId) dispatch({ type: "LOAD", brief: SAMPLE_BRIEF });
+      else createBrief(SAMPLE_BRIEF);
+      show("Loaded Rosie's Bakery demo brief");
+    }
+  }, [hydrated, hasRequest, activeId, dispatch, createBrief, show]);
+
+  useEffect(() => {
+    return () => abortRef.current?.abort();
+  }, []);
 
   if (!hydrated) {
     return (
@@ -60,30 +110,39 @@ export default function IntakePage() {
     );
   }
 
-  const hasRequest = brief.request.trim().length > 0;
-
-  // The sample brief replaces an empty open brief, or opens as a new one.
   const loadSample = () => {
     if (activeId) dispatch({ type: "LOAD", brief: SAMPLE_BRIEF });
     else createBrief(SAMPLE_BRIEF);
+    show("Loaded Rosie's Bakery demo brief");
     router.push("/review");
   };
 
+  const startFreshBrief = () => {
+    createBrief();
+    setEditingDetails(false);
+    setMachine({ status: "editing" });
+  };
+
   const runExtract = async (request: string, intake: Intake) => {
-    setExtracting(true);
-    setExtractError(null);
-    setLastSubmission({ request, intake });
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setMachine({ status: "extracting", request, intake });
 
     try {
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ request, intake }),
+        signal: controller.signal,
       });
 
       const data = (await res.json().catch(() => null)) as
         | { points?: Point[]; error?: { code?: ApiErrorCode; message?: string } }
         | null;
+
+      if (controller.signal.aborted) return;
 
       if (!res.ok || !data || !Array.isArray(data.points)) {
         const code: ApiErrorCode =
@@ -97,18 +156,24 @@ export default function IntakePage() {
                 : res.status === 400
                   ? "BAD_INPUT"
                   : "INTERNAL");
-        setExtractError({
-          code,
-          message: data?.error?.message,
+        setMachine({
+          status: "error",
+          error: { code, message: data?.error?.message },
+          submission: { request, intake },
         });
         return;
       }
 
       const parsed = ExtractResponseSchema.safeParse(data);
       if (!parsed.success) {
-        setExtractError({ code: "AI_INVALID" });
+        setMachine({
+          status: "error",
+          error: { code: "AI_INVALID" },
+          submission: { request, intake },
+        });
         return;
       }
+
       const action = {
         type: "LOAD_EXTRACTION" as const,
         base: activeId ? brief : undefined,
@@ -117,35 +182,92 @@ export default function IntakePage() {
         points: parsed.data.points,
       };
       if (!tryApplyAction(brief, action).ok) {
-        setExtractError({ code: "AI_INVALID", message: "Some points refer to missing or conflicting requirements." });
+        setMachine({
+          status: "error",
+          error: {
+            code: "AI_INVALID",
+            message: "Some points refer to missing or conflicting requirements.",
+          },
+          submission: { request, intake },
+        });
         return;
       }
       dispatch(action);
-      setEditing(false);
+      setMachine({ status: "idle" });
       show(`Extracted ${data.points.length} points`);
       router.push("/review");
     } catch {
-      setExtractError({
-        code: "INTERNAL",
-        message: "Network error while contacting /api/extract. Your text is safe — try again.",
+      if (controller.signal.aborted) return;
+      setMachine({
+        status: "error",
+        error: {
+          code: "INTERNAL",
+          message: "Network error while contacting /api/extract. Your text is safe — try again.",
+        },
+        submission: { request, intake },
       });
-    } finally {
-      setExtracting(false);
     }
   };
 
-  if (extracting) {
+  const cancelExtraction = () => {
+    abortRef.current?.abort();
+    if (machine.status === "extracting") {
+      setMachine({
+        status: "error",
+        error: {
+          code: "INTERNAL",
+          message: "Extraction cancelled. Your request text is still here.",
+        },
+        submission: { request: machine.request, intake: machine.intake },
+      });
+    } else {
+      setMachine({ status: "editing" });
+    }
+  };
+
+  const handleFormSubmit = (reqText: string, intakeData: Intake) => {
+    const editingExisting = hasRequest && machine.status === "editing";
+    if (editingExisting && reqText === brief.request) {
+      // Request text is unchanged: save intake details directly without wiping work.
+      dispatch({ type: "UPDATE_INTAKE", intake: intakeData });
+      setMachine({ status: "idle" });
+      show("Intake details updated");
+      return;
+    }
+
+    const hasExistingWork =
+      editingExisting &&
+      (brief.points.length > 0 ||
+        brief.questions.length > 0 ||
+        brief.tasks.length > 0 ||
+        brief.readback.corrections.length > 0);
+
+    if (hasExistingWork) {
+      setMachine({ status: "confirming_reextract", request: reqText, intake: intakeData });
+      return;
+    }
+
+    void runExtract(reqText, intakeData);
+  };
+
+  if (machine.status === "extracting") {
     return (
       <section className="space-y-6 sm:space-y-8" aria-busy="true">
         <PageHeader
           step={1}
           title="Intake"
           description="Extracting requirements and verifying quotes against the request..."
+          action={
+            <Button type="button" variant="outline" onClick={cancelExtraction}>
+              <X aria-hidden="true" className="size-4" />
+              Cancel
+            </Button>
+          }
         />
         <span className="sr-only" role="status">
           Extracting requirements from your request
         </span>
-        <Card className="space-y-4 rounded-xl p-6">
+        <Card className="space-y-4 p-6">
           <Skeleton aria-hidden="true" className="h-6 w-48" />
           <Skeleton aria-hidden="true" className="h-28 w-full" />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -157,50 +279,84 @@ export default function IntakePage() {
     );
   }
 
-  if (!hasRequest || editing) {
+  const showForm =
+    !hasRequest ||
+    machine.status === "editing" ||
+    machine.status === "error" ||
+    machine.status === "confirming_reextract";
+
+  if (showForm) {
+    const lastSubmission =
+      machine.status === "error"
+        ? machine.submission
+        : machine.status === "confirming_reextract"
+          ? { request: machine.request, intake: machine.intake }
+          : null;
+
     return (
       <section className="space-y-6 sm:space-y-8">
         <PageHeader
           step={1}
           title="Intake"
           description={
-            editing
-              ? "Edit the client's request and the details around it."
-              : "Paste what the client sent. We will extract and verify the requirements."
+            hasRequest
+              ? "Edit the client's request or update project details."
+              : "Paste what the client sent. BriefReady pulls out requirements and checks every quote."
           }
         />
 
-        {extractError ? (
+        {!hasRequest ? (
+          <Card
+            surface="glass"
+            className="flex flex-col gap-3 border-primary/25 p-5 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-3">
+              <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                <Sparkles aria-hidden="true" className="size-5" />
+              </span>
+              <div className="space-y-0.5">
+                <p className="font-sub text-base font-semibold text-foreground">
+                  New here? Try the Rosie&apos;s Bakery demo
+                </p>
+                <p className="font-sans text-sm text-muted-foreground">
+                  Loads a realistic freelance client request at 36% clarity so you can test Review,
+                  the Interview loop, and reaching the 80% target.
+                </p>
+              </div>
+            </div>
+            <GlassButton variant="glass" onClick={loadSample} className="shrink-0">
+              Load demo brief
+            </GlassButton>
+          </Card>
+        ) : null}
+
+        {machine.status === "error" ? (
           <ErrorState
-            code={extractError.code}
-            message={extractError.message}
-            onRetry={
-              lastSubmission
-                ? () => void runExtract(lastSubmission.request, lastSubmission.intake)
-                : undefined
-            }
+            code={machine.error.code}
+            message={machine.error.message}
+            onRetry={() => void runExtract(machine.submission.request, machine.submission.intake)}
           />
         ) : null}
 
         <Tabs defaultValue="paste" className="space-y-4">
           <TabsList className="h-auto flex-wrap gap-1 p-1">
-            <TabsTrigger value="paste" className="min-h-11 px-4">
+            <TabsTrigger value="paste" className="min-h-11 px-4 text-sm">
               Paste text
             </TabsTrigger>
-            <TabsTrigger value="import" className="min-h-11 px-4">
+            <TabsTrigger value="import" className="min-h-11 px-4 text-sm">
               Voice note or chat export
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="paste">
             <RequestForm
-              key={editing ? "edit" : "new"}
+              key={hasRequest ? "edit" : "new"}
               initialRequest={lastSubmission?.request ?? brief.request}
               initialIntake={lastSubmission?.intake ?? brief.intake}
-              editing={editing}
-              onSubmit={(reqText, intakeData) => void runExtract(reqText, intakeData)}
+              editing={hasRequest}
+              onSubmit={handleFormSubmit}
               onSample={loadSample}
-              onCancel={() => setEditing(false)}
+              onCancel={() => setMachine({ status: "idle" })}
             />
           </TabsContent>
 
@@ -223,19 +379,66 @@ export default function IntakePage() {
             />
           </TabsContent>
         </Tabs>
+
+        <Dialog
+          open={machine.status === "confirming_reextract"}
+          onOpenChange={(open) => {
+            if (!open && machine.status === "confirming_reextract") {
+              setMachine({ status: "editing" });
+            }
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Re-extract changed request?</DialogTitle>
+              <DialogDescription>
+                You edited the client request text. Re-extracting will reset existing interview
+                answers, tasks, and read-back approvals, and re-verify every requirement from the
+                new text.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setMachine({ status: "editing" })}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => {
+                  if (machine.status === "confirming_reextract") {
+                    void runExtract(machine.request, machine.intake);
+                  }
+                }}
+              >
+                Re-extract requirements
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </section>
     );
   }
+
+  const saveInlineDetails = (event: FormEvent) => {
+    event.preventDefault();
+    dispatch({ type: "UPDATE_INTAKE", intake: detailsDraft });
+    setEditingDetails(false);
+    show("Intake details saved");
+  };
 
   return (
     <section className="space-y-6 sm:space-y-8">
       <PageHeader
         step={1}
         title="Intake"
-        description="The client's request, kept in this browser."
+        description="The client's original request and project summary, kept in this browser."
         action={
           <>
-            <GlassButton variant="glass" onClick={() => setEditing(true)}>
+            <GlassButton variant="glass" onClick={() => setMachine({ status: "editing" })}>
               Edit request
             </GlassButton>
             <GlassButton variant="primary" href="/review">
@@ -245,40 +448,114 @@ export default function IntakePage() {
         }
       />
 
-      {extractError ? (
-        <ErrorState
-          code={extractError.code}
-          message={extractError.message}
-          onRetry={() => void runExtract(brief.request, brief.intake)}
-        />
+      {isDemoBrief ? (
+        <Card
+          surface="glass"
+          className="flex flex-col gap-3 border-primary/25 p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="space-y-0.5">
+            <p className="font-sub text-sm font-semibold text-primary">
+              Demo active · Rosie&apos;s Bakery
+            </p>
+            <p className="font-sans text-sm text-foreground/90">
+              Review the extracted points, answer interview questions to reach the 80% clarity
+              target, or start your own brief anytime.
+            </p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={startFreshBrief}>
+            Start my own brief
+          </Button>
+        </Card>
       ) : null}
 
-      <Card className="gap-3 rounded-xl p-6">
-        <h2 className="font-sub text-lg text-foreground">Client request</h2>
+      <Card className="gap-3 p-6">
+        <h2 className="font-sub text-lg font-semibold text-foreground">Client request</h2>
         <p className="whitespace-pre-wrap font-sans text-base leading-[26px] text-foreground">
           {brief.request}
         </p>
       </Card>
 
-      <div className="space-y-2">
-        <h2 className="px-1 font-sub text-lg text-foreground">Intake details</h2>
-        <dl className="stroke-card divide-y divide-border overflow-hidden rounded-xl">
-          {FIELDS.map((field) => {
-            const value = brief.intake[field.key].trim();
-            return (
-              <div
-                key={field.key}
-                className="flex min-h-11 items-center justify-between gap-4 px-4 py-3"
+      <Card className="gap-4 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-sub text-lg font-semibold text-foreground">Intake details</h2>
+            <p className="font-sans text-sm text-muted-foreground">
+              Shown on your dashboard cards to tell client projects apart.
+            </p>
+          </div>
+          {!editingDetails ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setDetailsDraft(brief.intake);
+                setEditingDetails(true);
+              }}
+            >
+              <Pencil aria-hidden="true" className="size-4" />
+              Edit details
+            </Button>
+          ) : null}
+        </div>
+
+        {editingDetails ? (
+          <form onSubmit={saveInlineDetails} className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-3">
+              {FIELDS.map((field) => (
+                <div key={field.key} className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor={`inline-intake-${field.key}`}
+                    className="font-sub text-sm font-semibold text-foreground"
+                  >
+                    {field.label}
+                  </label>
+                  <Input
+                    id={`inline-intake-${field.key}`}
+                    type="text"
+                    value={detailsDraft[field.key]}
+                    onChange={(e) =>
+                      setDetailsDraft((prev) => ({ ...prev, [field.key]: e.target.value }))
+                    }
+                    placeholder={field.placeholder}
+                  />
+                  <span className="font-sans text-xs text-muted-foreground">{field.hint}</span>
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" variant="primary" size="sm">
+                Save details
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setEditingDetails(false)}
               >
-                <dt className="font-sans text-base text-foreground">{field.label}</dt>
-                <dd className="min-w-0 break-words text-right font-sans text-base text-muted-foreground">
-                  {value || "Not set"}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      </div>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <dl className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-background/50">
+            {FIELDS.map((field) => {
+              const value = brief.intake[field.key].trim();
+              return (
+                <div
+                  key={field.key}
+                  className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-4 py-3"
+                >
+                  <dt className="font-sub text-sm font-semibold text-foreground">{field.label}</dt>
+                  <dd className="min-w-0 break-words font-sans text-base text-muted-foreground sm:text-right">
+                    {value || "Not set"}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        )}
+      </Card>
     </section>
   );
 }
@@ -319,18 +596,18 @@ function RequestForm({
     <form onSubmit={handleSubmit} className="space-y-6 sm:space-y-8">
       <Card
         role="note"
-        className="flex-row items-start gap-3 rounded-xl border border-border bg-secondary p-4 text-secondary-foreground"
+        className="flex-row items-start gap-3 border border-border bg-secondary/80 p-4 text-secondary-foreground"
       >
         <ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
         <p className="font-sans text-sm leading-relaxed">
           <strong className="font-semibold text-foreground">Privacy notice:</strong> Remove
-          personal data (names, phone numbers, emails, addresses) before pasting. Requests stay in
-          this browser and are never logged or stored on a server.
+          personal contact info (phone numbers, emails, street addresses) before pasting. Requests
+          stay in this browser and are never logged or stored on a server.
         </p>
       </Card>
 
-      <Card className="gap-3 rounded-xl p-6">
-        <label htmlFor="intake-request" className="font-sub text-lg text-foreground">
+      <Card className="gap-3 p-6">
+        <label htmlFor="intake-request" className="font-sub text-lg font-semibold text-foreground">
           Paste the client&apos;s request
         </label>
         <Textarea
@@ -339,7 +616,7 @@ function RequestForm({
           onChange={(e) => setRequest(e.target.value)}
           aria-describedby="intake-request-help"
           aria-invalid={tooLong}
-          placeholder="Paste the email or message exactly as the client wrote it."
+          placeholder="Paste the email, Slack message, or DM exactly as the client wrote it."
           className="min-h-48 max-h-[60vh] overflow-y-auto leading-[26px]"
         />
         <div
@@ -351,7 +628,7 @@ function RequestForm({
               ? `Request exceeds the ${MAX_LENGTH.toLocaleString()} character limit.`
               : tooShort
                 ? `Add a little more detail (at least ${MIN_LENGTH} characters).`
-                : "The more of the original wording you keep, the better the evidence."}
+                : "Keeping the client's original wording gives stronger quote receipts."}
           </span>
           <span
             className={`tabular-nums ${tooLong ? "font-semibold text-missing-fg" : ""}`}
@@ -361,16 +638,21 @@ function RequestForm({
         </div>
       </Card>
 
-      <Card className="gap-4 rounded-xl p-6">
-        <h2 className="font-sub text-lg text-foreground">
-          One-line intake <span className="font-sans text-sm text-muted-foreground">(optional)</span>
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-3">
+      <Card className="gap-4 p-6">
+        <div>
+          <h2 className="font-sub text-lg font-semibold text-foreground">
+            Project summary <span className="font-sans text-sm font-normal text-muted-foreground">(optional)</span>
+          </h2>
+          <p className="font-sans text-sm text-muted-foreground">
+            Helps organize multiple client briefs on your dashboard.
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
           {FIELDS.map((field) => (
-            <div key={field.key} className="flex flex-col gap-2">
+            <div key={field.key} className="flex flex-col gap-1.5">
               <label
                 htmlFor={`intake-${field.key}`}
-                className="font-sans text-sm font-medium text-foreground"
+                className="font-sub text-sm font-semibold text-foreground"
               >
                 {field.label}
               </label>
@@ -380,8 +662,8 @@ function RequestForm({
                 value={intake[field.key]}
                 onChange={(e) => setIntake((prev) => ({ ...prev, [field.key]: e.target.value }))}
                 placeholder={field.placeholder}
-                className="h-11 text-base"
               />
+              <span className="font-sans text-xs text-muted-foreground">{field.hint}</span>
             </div>
           ))}
         </div>

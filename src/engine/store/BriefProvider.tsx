@@ -49,6 +49,7 @@ type BriefContextValue = {
   dispatch: (a: Action) => void;
   skippedIds: string[];
   skip: (pointId: string) => void;
+  unskip: (pointId: string) => void;
   clearEverything: () => void;
   hydrated: boolean;
 };
@@ -207,6 +208,10 @@ export function BriefProvider({
     setSkippedIds((prev) => (prev.includes(pointId) ? prev : [...prev, pointId]));
   }, []);
 
+  const unskip = useCallback((pointId: string) => {
+    setSkippedIds((prev) => prev.filter((id) => id !== pointId));
+  }, []);
+
   /** Clears the ACTIVE brief only; other briefs are untouched. */
   const clearEverything = useCallback(() => {
     setSkippedIds([]);
@@ -258,8 +263,8 @@ export function BriefProvider({
   const briefList = useMemo(() => sortedBriefs(collection), [collection]);
 
   const briefValue = useMemo<BriefContextValue>(
-    () => ({ brief, dispatch, skippedIds, skip, clearEverything, hydrated, saveStatus }),
-    [brief, dispatch, skippedIds, skip, clearEverything, hydrated, saveStatus]
+    () => ({ brief, dispatch, skippedIds, skip, unskip, clearEverything, hydrated, saveStatus }),
+    [brief, dispatch, skippedIds, skip, unskip, clearEverything, hydrated, saveStatus]
   );
 
   const briefsValue = useMemo<BriefsContextValue>(

@@ -45,8 +45,16 @@ export function stageHref(stage: Stage): string {
 export function clientLine(brief: Brief): string {
   const who = brief.intake.who.trim();
   const action = brief.intake.action.trim();
-  if (who && action) return `${who} ${action}`;
-  return who || action || "No request added yet";
+  if (who && action) return `${who} — ${action}`;
+  if (who || action) return who || action;
+  const snippet = brief.request.trim().replace(/\s+/g, " ");
+  if (snippet) return snippet.length > 80 ? `${snippet.slice(0, 79).trimEnd()}…` : snippet;
+  return "No request added yet";
+}
+
+export function deadlineLine(brief: Brief): string | null {
+  const byWhen = brief.intake.byWhen.trim();
+  return byWhen || null;
 }
 
 export type DashboardStats = {

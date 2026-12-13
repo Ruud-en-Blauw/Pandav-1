@@ -45,10 +45,26 @@ export default function SignInPage() {
       <main className="relative flex min-h-dvh items-center justify-center p-4">
         <GlassPanel as="section" className="w-full max-w-md">
           <div className="flex flex-col gap-6 p-6 text-foreground">
-            <header className="flex flex-col gap-1">
+            <header className="flex flex-col gap-1.5">
               <h1 className="font-display text-3xl font-bold leading-tight">Sign in to BriefReady</h1>
-              <p className="font-sub text-sm text-muted-foreground">Demo workspace</p>
+              <p className="font-sub text-base text-muted-foreground">
+                Freelancer brief workspace
+              </p>
             </header>
+
+            {isDemo ? (
+              <div
+                role="note"
+                className="flex flex-col gap-1.5 rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3"
+              >
+                <span className="font-sub inline-flex w-fit items-center rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
+                  Simulated sign-in
+                </span>
+                <p className="font-sans text-sm leading-relaxed text-foreground">
+                  This is a simulated sign-in. Nothing is sent or stored on a server.
+                </p>
+              </div>
+            ) : null}
 
             <div className="flex flex-col gap-3">
               {oauthProviders.map((p) =>
@@ -74,14 +90,14 @@ export default function SignInPage() {
             {hasEmail ? (
               <>
                 <div className="flex items-center gap-3 font-sub text-sm text-muted-foreground">
-                  <Separator className="flex-1 bg-foreground/30" />
+                  <Separator className="flex-1 bg-foreground/20" />
                   <span>or</span>
-                  <Separator className="flex-1 bg-foreground/30" />
+                  <Separator className="flex-1 bg-foreground/20" />
                 </div>
 
                 <form className="flex flex-col gap-3" onSubmit={handleEmailSubmit}>
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor="signin-email" className="font-sub text-foreground">
+                    <Label htmlFor="signin-email" className="font-sub text-sm font-medium text-foreground">
                       Email
                     </Label>
                     <Input
@@ -90,25 +106,13 @@ export default function SignInPage() {
                       type="email"
                       required
                       autoComplete="email"
-                      placeholder="you@studio.com"
-                      className="min-h-11 bg-background/90 text-foreground"
+                      placeholder="you@freelance.dev"
                     />
                   </div>
                   <GlassButton type="submit" variant="primary" className="w-full">
                     {isDemo ? "Send magic link (demo)" : "Send magic link"}
                   </GlassButton>
                 </form>
-              </>
-            ) : null}
-
-            {isDemo ? (
-              <>
-                <span className="font-sub inline-flex w-fit items-center rounded-full bg-foreground/10 px-3 py-1 text-xs font-semibold text-foreground">
-                  Simulated sign-in
-                </span>
-                <p className="font-sans text-sm text-muted-foreground">
-                  This is a simulated sign-in. Nothing is sent.
-                </p>
               </>
             ) : null}
 

@@ -106,6 +106,7 @@ export default function ReadbackPage() {
   const [verifiedIds, setVerifiedIds] = useState<string[]>([]);
   const [editingFixId, setEditingFixId] = useState<string | null>(null);
   const [showLiveLink, setShowLiveLink] = useState(false);
+  const [copiedSummary, setCopiedSummary] = useState(false);
 
   const grouped = useMemo(() => {
     return GROUP_KEYS.map((key) => ({
@@ -201,6 +202,8 @@ export default function ReadbackPage() {
       ];
     }).join("\n");
     await navigator.clipboard?.writeText(lines);
+    setCopiedSummary(true);
+    window.setTimeout(() => setCopiedSummary(false), 2000);
     show("Read-back summary copied");
   };
 
@@ -216,33 +219,38 @@ export default function ReadbackPage() {
     <section className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:space-y-8">
       <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1.5">
-          <p className="font-sub text-xs uppercase tracking-widest text-muted-foreground">
+          <p className="font-sub text-sm font-semibold uppercase tracking-widest text-primary">
             Client Read-back
           </p>
           <h1 className="font-display text-3xl font-bold text-foreground sm:text-4xl">
             Confirm what we&apos;re building
           </h1>
           <p className="font-sans text-base text-muted-foreground">
-            Check every line below. Approve once everything looks right, or flag fixes.
+            Walk through every line before you send the quote. Approve once everything matches, or
+            flag fixes.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="primary" onClick={handleExportHtml}>
+            <Download aria-hidden="true" className="size-4" />
+            Export HTML
+          </Button>
+          <Button type="button" variant="outline" onClick={handleCopySummary}>
+            {copiedSummary ? (
+              <Check aria-hidden="true" className="size-4" />
+            ) : (
+              <Copy aria-hidden="true" className="size-4" />
+            )}
+            {copiedSummary ? "Copied summary" : "Copy summary"}
+          </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             aria-expanded={showLiveLink}
             onClick={() => setShowLiveLink((prev) => !prev)}
           >
             <Link2 aria-hidden="true" className="size-4" />
             Share live link
-          </Button>
-          <Button type="button" variant="outline" onClick={handleCopySummary}>
-            <Copy aria-hidden="true" className="size-4" />
-            Copy summary
-          </Button>
-          <Button type="button" variant="outline" onClick={handleExportHtml}>
-            <Download aria-hidden="true" className="size-4" />
-            Export HTML
           </Button>
         </div>
       </header>
@@ -328,7 +336,7 @@ export default function ReadbackPage() {
                   ? "Every line is checked. Ready to approve."
                   : "Check every line above to enable approval."}
           </p>
-          <p className="font-sans text-xs text-muted-foreground">
+          <p className="font-sans text-sm text-muted-foreground">
             Nothing is sent automatically; you control the hand-off.
           </p>
         </div>
@@ -451,7 +459,7 @@ function ReadbackLine({
 
       {editingFix ? (
         <form onSubmit={submitFix} className="space-y-2 rounded-lg border border-border bg-elevated/40 p-3">
-          <label htmlFor={`fix-${point.id}`} className="block font-sans text-xs font-medium">
+          <label htmlFor={`fix-${point.id}`} className="block font-sub text-sm font-medium text-foreground">
             What should change for {point.id}?
           </label>
           <Input

@@ -80,4 +80,19 @@ describe("one guarded write path", () => {
     expect(updated.points[6]).toMatchObject({mode:"lock",status:"unclear",evidence:null});
     expect(reducer(updated,{type:"SET_TASKS",tasks:[task],base:s})).toBe(updated);
   });
+
+  it("updates intake details without altering points, questions or approval state", () => {
+    const approved = reducer(initial, { type: "READBACK_APPROVE", base: initial }, at);
+    const updated = reducer(
+      approved,
+      {
+        type: "UPDATE_INTAKE",
+        intake: { who: "  Sam's Cafe ", action: " Menu site ", byWhen: " May " },
+      },
+      at
+    );
+    expect(updated.intake).toEqual({ who: "Sam's Cafe", action: "Menu site", byWhen: "May" });
+    expect(updated.points).toEqual(approved.points);
+    expect(updated.readback.status).toBe("approved");
+  });
 });

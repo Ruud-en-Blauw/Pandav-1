@@ -195,7 +195,16 @@ export function HandoffPanel() {
             const copied = copiedId === item.id;
             return (
               <TabsContent key={item.id} value={item.id} className="pt-4">
-                {isJson && <p>Private backup with the original request and answers. Keep this file separate.</p>}
+                {isJson && (
+                  <p className="mb-2 font-sans text-sm text-muted-foreground">
+                    Private backup with the original request and answers. Keep this file separate.
+                  </p>
+                )}
+                {item.blocked ? (
+                  <p className="mb-3 rounded-xl border border-unclear-fg/35 bg-unclear-bg px-3.5 py-2 font-sans text-sm font-medium text-unclear-fg">
+                    Copy and download unlock after you review and approve this brief in Read-back.
+                  </p>
+                ) : null}
                 <div className="relative">
                   <div className={isPlanPrompt
                     ? "mb-2 flex flex-wrap justify-end gap-2"
@@ -225,10 +234,10 @@ export function HandoffPanel() {
                     tabIndex={0}
                     role="region"
                     aria-label={`${item.filename} preview`}
-                    className={`max-h-96 overflow-auto rounded-lg border border-border bg-background p-4 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${isPlanPrompt ? "" : "pt-16"} ${
+                    className={`max-h-96 overflow-auto rounded-xl border border-border bg-background/80 p-4 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${isPlanPrompt ? "" : "pt-16"} ${
                       isJson
-                        ? "font-mono text-[13px] leading-5"
-                        : "font-sans text-sm leading-[22px] whitespace-pre-wrap"
+                        ? "font-mono text-sm leading-6"
+                        : "font-sans text-sm leading-6 whitespace-pre-wrap"
                     }`}
                   >
                     {item.content}

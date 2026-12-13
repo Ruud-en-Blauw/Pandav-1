@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, LayoutGrid, MoreHorizontal, Trash2 } from "lucide-react";
+import { shouldStopInterview } from "@/engine";
 import { useActiveBriefTitle, useBrief, useBriefs } from "@/engine/store/BriefProvider";
 import { useAuth } from "@/lib/auth";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -22,8 +23,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-// Phase 1 is four numbered steps. Read-back and Team belong to later phases and
-// stay reachable as unnumbered trailing links.
 type Segment = { label: string; href: string; numbered: boolean };
 
 const SEGMENTS: ReadonlyArray<Segment> = [
@@ -86,7 +85,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const identity = session?.user ?? null;
   const [clearOpen, setClearOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  // Re-read on every render; pathname changes (client navigation) re-render this shell.
+
   const hash = useSyncExternalStore(
     subscribeHash,
     () => window.location.hash,
@@ -116,11 +115,23 @@ export function AppShell({ children }: { children: ReactNode }) {
     const [path, fragment] = href.split("#");
     if (pathname !== path) return false;
     if (fragment) return hash === `#${fragment}`;
-    // Plain /interview is the Interview step, not Hand-off.
     return !(path === "/interview" && hash === "#handoff");
   };
 
-  // Segments before the current one count as done.
+  // Explicit state-derived step completion instead of naive index ordering.
+  const stepDoneByHref: Record<string, boolean> = {
+    "/intake": brief.request.trim().length > 0 && brief.points.length > 0,
+    "/review":
+      brief.points.length > 0 &&
+      brief.points.some(
+        (p) => p.status === "confirmed" || p.editedByUser || p.mode !== "unset"
+      ),
+    "/interview": shouldStopInterview(brief) || brief.readback.status === "approved",
+    "/interview#handoff": brief.readback.status === "approved",
+    "/readback": brief.readback.status === "approved",
+    "/team": brief.tasks.length > 0,
+  };
+
   const activeIndex = SEGMENTS.findIndex((segment) => isActive(segment.href));
 
   const onConfirmClear = () => {
@@ -165,18 +176,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   ) : null;
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="min-h-dvh ambient-canvas text-foreground">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-foreground focus:outline-2 focus:outline-ring"
       >
         Skip to content
       </a>
-      <header className="glass sticky top-0 z-40 border-b border-border">
+      <header className="glass sticky top-0 z-40 border-x-0 border-t-0">
         <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-3 sm:gap-3 sm:px-4">
           <Link
             href="/dashboard"
-            className="inline-flex min-h-11 shrink-0 items-center rounded-md font-display text-lg font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-11 shrink-0 items-center rounded-md font-display text-xl font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             BriefReady
           </Link>
@@ -193,7 +204,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="flex-1" />
           ) : (
             <>
-              <span className="hidden min-w-0 flex-1 truncate font-sub text-base text-muted-foreground sm:block">
+              <span
+                title={projectName}
+                className="hidden min-w-0 flex-1 truncate font-sub text-base font-medium text-muted-foreground sm:block"
+              >
                 {projectName}
               </span>
               <div className="ml-auto min-w-0 shrink-0 sm:ml-0">
@@ -201,7 +215,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             </>
           )}
-          <div className="hidden items-center gap-3 sm:flex">
+          <div className="hidden items-center gap-2.5 sm:flex">
             <ThemeToggle />
             {accountControls}
             {deleteButton}
@@ -216,18 +230,25 @@ export function AppShell({ children }: { children: ReactNode }) {
             <MoreHorizontal aria-hidden="true" />
           </GlassButton>
         </div>
+        {!onDashboard ? (
+          <div className="border-t border-border/60 px-3 py-1.5 sm:hidden">
+            <p className="truncate font-sub text-sm font-medium text-muted-foreground">
+              {projectName}
+            </p>
+          </div>
+        ) : null}
       </header>
       {onDashboard ? null : (
         <nav aria-label="Workflow" className="mx-auto max-w-[1440px] px-4 pt-3">
           <ol
             ref={stepsRef}
-            className="flex snap-x items-center overflow-x-auto py-1 [scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,black_85%,transparent)] [&::-webkit-scrollbar]:hidden"
+            className="flex snap-x items-center overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {SEGMENTS.map((segment, index) => {
               const active = index === activeIndex;
-              const done = activeIndex !== -1 && index < activeIndex;
+              const done = !active && Boolean(stepDoneByHref[segment.href]);
               const previous = SEGMENTS[index - 1];
-              const lineFilled = activeIndex !== -1 && index <= activeIndex;
+              const lineFilled = done || active;
               const number = index + 1;
               return (
                 <li key={segment.href} className="flex shrink-0 snap-start items-center">
@@ -235,7 +256,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     segment.numbered ? (
                       <span
                         aria-hidden="true"
-                        className="relative mx-1 h-0.5 w-6 overflow-hidden rounded-full bg-border sm:w-12"
+                        className="relative mx-1 h-0.5 w-6 overflow-hidden rounded-full bg-border sm:w-10"
                       >
                         <span
                           className={`absolute inset-0 origin-left bg-primary transition-transform duration-[240ms] ${EASE} motion-reduce:transition-none ${
@@ -252,12 +273,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     href={segment.href}
                     aria-current={active ? "step" : undefined}
-                    className={`group inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-2 pr-3 font-sans text-sm transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    className={`group inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-2.5 pr-3.5 font-sans text-sm transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       active
-                        ? "font-semibold text-foreground"
+                        ? "bg-primary/12 font-semibold text-foreground ring-1 ring-primary/30"
                         : done
-                          ? "text-foreground hover:bg-secondary"
-                          : "text-muted-foreground hover:bg-secondary"
+                          ? "text-foreground hover:bg-secondary/80"
+                          : "text-muted-foreground hover:bg-secondary/80"
                     }`}
                   >
                     {segment.numbered ? (
@@ -285,7 +306,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
       <main
         id="main"
-        className={`mx-auto w-full max-w-[1440px] px-4 py-6 sm:py-8 ${showBuddy ? "pb-24 sm:pb-8" : ""}`}
+        className={`mx-auto w-full max-w-[1440px] px-4 py-6 sm:py-8 ${showBuddy ? "pb-44 sm:pb-10" : ""}`}
       >
         {children}
       </main>
@@ -301,16 +322,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           </DialogHeader>
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
-              <span className="font-sans text-sm text-foreground">Theme</span>
+              <span className="font-sans text-base text-foreground">Theme</span>
               <ThemeToggle />
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="font-sans text-sm text-foreground">Account</span>
+              <span className="font-sans text-base text-foreground">Account</span>
               {accountControls}
             </div>
             {activeId ? (
               <div className="flex items-center justify-between gap-3">
-                <span className="font-sans text-sm text-foreground">Delete this brief</span>
+                <span className="font-sans text-base text-foreground">Delete this brief</span>
                 <GlassButton
                   variant="square"
                   aria-label="Delete this brief"
@@ -341,8 +362,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               Cancel
             </Button>
             <Button
+              variant="destructive"
               onClick={onConfirmClear}
-              className="bg-destructive text-card hover:bg-destructive/90"
             >
               Delete brief
             </Button>

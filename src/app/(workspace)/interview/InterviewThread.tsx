@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Check } from "lucide-react";
+import { Check, RotateCcw } from "lucide-react";
 import { CheckDraw } from "@/components/motion/CheckDraw";
 import {
   diffBriefs,
@@ -18,6 +18,14 @@ import { Button } from "@/components/ui/button";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { Card } from "@/components/ui/card";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Accordion,
   AccordionContent,
   AccordionItem,
@@ -25,6 +33,7 @@ import {
 } from "@/components/ui/accordion";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useOptionalToast } from "@/components/ui/Toast";
 import { STATUS_LABEL, StatusChip } from "@/components/feedback/StatusChip";
 
 function friendlyError(code: string): string {
@@ -61,7 +70,8 @@ export function InterviewThread({
 }: {
   onActivePointChange: (pointId: string | null) => void;
 }) {
-  const { brief, dispatch, skippedIds, skip } = useBrief();
+  const { brief, dispatch, skippedIds, skip, unskip } = useBrief();
+  const toast = useOptionalToast();
   const [answerText, setAnswerText] = useState("");
   const [pending, setPending] = useState<{ id: string; at: string } | null>(null);
   const submitting = Boolean(pending);
@@ -70,7 +80,9 @@ export function InterviewThread({
     null
   );
   const [changeLine, setChangeLine] = useState<string | null>(null);
+  const [lastSkippedId, setLastSkippedId] = useState<string | null>(null);
   const [stopped, setStopped] = useState(false);
+  const [confirmStopOpen, setConfirmStopOpen] = useState(false);
   const [keepRefining, setKeepRefining] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [selectedReply, setSelectedReply] = useState<string | null>(null);
@@ -338,6 +350,34 @@ export function InterviewThread({
       (p.status === "unclear" || p.status === "missing")
   ).length;
 
+  const handleSkipPoint = useCallback(
+    (pointId: string) => {
+      shouldFocusRef.current = true;
+      skip(pointId);
+      setLastSkippedId(pointId);
+      setChangeLine(`Skipped ${pointId}.`);
+      toast?.show(`Skipped ${pointId}`, {
+        action: {
+          label: "Undo",
+          onClick: () => {
+            unskip?.(pointId);
+            setLastSkippedId(null);
+            setChangeLine(`Restored ${pointId}.`);
+          },
+        },
+      });
+    },
+    [skip, unskip, toast]
+  );
+
+  const handleStopClick = () => {
+    if (mustOpen > 0) {
+      setConfirmStopOpen(true);
+      return;
+    }
+    setStopped(true);
+  };
+
   return (
     <section
       aria-labelledby="interview-thread-heading"
@@ -354,7 +394,7 @@ export function InterviewThread({
           <GlassButton
             variant="glass"
             className="ml-auto"
-            onClick={() => setStopped(true)}
+            onClick={handleStopClick}
           >
             Stop interview
           </GlassButton>
@@ -534,7 +574,7 @@ export function InterviewThread({
           >
             <label
               htmlFor="interview-answer"
-              className="font-sans text-sm font-medium text-foreground"
+              className="font-sub text-sm font-medium text-foreground"
             >
               Your answer
             </label>
@@ -547,11 +587,10 @@ export function InterviewThread({
               disabled={submitting}
               placeholder="Type your answer and press Enter"
               aria-describedby="interview-answer-help"
-              className="h-11 text-base"
             />
             <p
               id="interview-answer-help"
-              className="font-sans text-xs text-muted-foreground"
+              className="font-sans text-sm text-muted-foreground"
             >
               {answerText.trim()
                 ? "Press Enter to submit."
@@ -572,41 +611,55 @@ export function InterviewThread({
             <Button
               type="button"
               variant="outline"
-              className="h-11"
               disabled={submitting}
               aria-keyshortcuts="Alt+A"
               onClick={handleAskClient}
             >
               Ask the client
-              <kbd className="hidden rounded md:inline [@media(hover:none)]:hidden border border-border px-1.5 font-sans text-xs text-muted-foreground">
+              <kbd className="hidden rounded border border-border px-1.5 font-sans text-xs text-muted-foreground md:inline [@media(hover:none)]:hidden">
                 ⌥A
               </kbd>
             </Button>
-            <GlassButton
-              variant="glass"
+            <Button
+              type="button"
+              variant="ghost"
               disabled={submitting}
-              onClick={() => {
-                shouldFocusRef.current = true;
-                skip(currentQuestion.pointId);
-              }}
+              onClick={() => handleSkipPoint(currentQuestion.pointId)}
             >
               Skip this question
-            </GlassButton>
+            </Button>
           </div>
         </Card>
       ) : null}
 
-      <p
-        role="status"
-        aria-live="polite"
-        className={
-          changeLine
-            ? "self-start rounded-full bg-secondary px-3 py-1.5 font-sans text-sm text-secondary-foreground"
-            : "sr-only"
-        }
-      >
-        {changeLine ?? ""}
-      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <p
+          role="status"
+          aria-live="polite"
+          className={
+            changeLine
+              ? "rounded-full bg-secondary px-3.5 py-1.5 font-sans text-sm text-secondary-foreground"
+              : "sr-only"
+          }
+        >
+          {changeLine ?? ""}
+        </p>
+        {lastSkippedId && skippedIds.includes(lastSkippedId) ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              unskip?.(lastSkippedId);
+              setLastSkippedId(null);
+              setChangeLine(`Restored ${lastSkippedId}.`);
+            }}
+          >
+            <RotateCcw aria-hidden="true" className="size-3.5" />
+            Undo skip
+          </Button>
+        ) : null}
+      </div>
 
       {earlierQuestions.length > 0 && (
         <Accordion className="bg-card">
@@ -625,7 +678,7 @@ export function InterviewThread({
                       {q.askedTo === "client" ? q.answer || "Queued for client" : q.answer}
                     </p>
                     {q.askedTo === "client" && !q.answer && (
-                      <form className="mt-2 flex gap-2" onSubmit={event => {
+                      <form className="mt-2 space-y-2" onSubmit={event => {
                         event.preventDefault();
                         const answer = new FormData(event.currentTarget).get("answer");
                         if (typeof answer === "string" && answer.trim()) {
@@ -633,8 +686,21 @@ export function InterviewThread({
                             at: new Date().toISOString(), base: brief });
                         }
                       }}>
-                        <Input name="answer" required maxLength={2000} aria-label={`Client reply to ${q.text}`} />
-                        <Button type="submit">Record client reply</Button>
+                        <label htmlFor={`client-reply-${q.id}`} className="block font-sub text-sm font-medium text-foreground">
+                          Client reply
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          <Input
+                            id={`client-reply-${q.id}`}
+                            name="answer"
+                            required
+                            maxLength={2000}
+                            placeholder="Record what the client replied"
+                            aria-label={`Client reply to ${q.text}`}
+                            className="flex-1"
+                          />
+                          <Button type="submit" variant="primary">Record client reply</Button>
+                        </div>
                       </form>
                     )}
                   </li>
@@ -644,6 +710,34 @@ export function InterviewThread({
           </AccordionItem>
         </Accordion>
       )}
+
+      <Dialog open={confirmStopOpen} onOpenChange={setConfirmStopOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Stop interview early?</DialogTitle>
+            <DialogDescription>
+              {mustOpen} must-have {mustOpen === 1 ? "point is" : "points are"} still unclear or
+              missing. You can stop now and come back later, or keep going to reach the 80% clarity
+              target.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setConfirmStopOpen(false)}>
+              Keep going
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                setConfirmStopOpen(false);
+                setStopped(true);
+              }}
+            >
+              Stop interview
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

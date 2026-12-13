@@ -1,4 +1,4 @@
-/* Dashboard card entrance: transform/opacity only, disabled for reduced motion. */
+/* Dashboard card entrance: transform/opacity only, capped at 240ms, disabled for reduced motion. */
 @keyframes brief-card-rise {
   from {
     opacity: 0;
@@ -12,7 +12,7 @@
 
 .brief-card-rise {
   animation: brief-card-rise 260ms ease-out both;
-  animation-delay: calc(var(--i, 0) * 30ms);
+  animation-delay: calc(min(var(--i, 0), 8) * 30ms);
 }
 
 @media (prefers-reduced-motion: reduce) {
