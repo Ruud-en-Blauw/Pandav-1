@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Plus, Split, Trash2, UserPlus } from "lucide-react";
-import { useBrief } from "@/engine/store/BriefProvider";
+import { useBrief, useBriefs } from "@/engine/store/BriefProvider";
 import { checkCapacity, planningPoints, validateTasks } from "@/engine/tasks";
 import { TeamSplitResponseSchema } from "@/engine/api";
 import type { Task, TeamMember } from "@/engine/types";
@@ -18,7 +18,18 @@ import { useToast } from "@/components/ui/Toast";
 import { GlassButton } from "@/components/glass/GlassButton";
 
 export default function TeamPage() {
+  const { activeId } = useBriefs();
+  return <TeamPlanner key={activeId} />;
+}
+
+function estimateHours(value: string) {
+  const hours = Number(value);
+  return value.trim() && hours >= 0 && Number.isSafeInteger(hours * 4) ? hours : undefined;
+}
+
+function TeamPlanner() {
   const { brief, dispatch, hydrated } = useBrief();
+  const [drafts, setDrafts] = useState(new Map<string, string>());
   const { show } = useToast();
 
   const [name, setName] = useState("");
@@ -45,7 +56,14 @@ export default function TeamPage() {
   }
 
   const confirmedPoints = planningPoints(brief.points);
-  const loads = checkCapacity(brief.tasks, brief.team);
+  const estimates = new Map<string, number>();
+  for (const [id, value] of drafts) {
+    const hours = estimateHours(value);
+    if (hours !== undefined) estimates.set(id, hours);
+  }
+  const loads = checkCapacity(brief.tasks, brief.team, estimates);
+  const updateEstimate = (id: string, value: string) =>
+    setDrafts(previous => new Map(previous).set(id, value));
 
   const addSkill = () => {
     const cleaned = skillInput.trim();
@@ -123,6 +141,8 @@ export default function TeamPage() {
         return;
       }
       dispatch({ type: "SET_TASKS", tasks: report.tasks, base: brief });
+      // A new proposal can reuse task IDs for different work.
+      setDrafts(new Map());
       show(`Received ${report.tasks.length} tasks for review`);
     } catch {
       setSplitError({
@@ -306,10 +326,14 @@ export default function TeamPage() {
         ) : null}
       </Card>
 
-      {loads.some(load => load.status === "unverified") && (
-        <p role="status" className="font-sans text-sm text-muted-foreground">
-          Capacity unverified. Assigned tasks need reviewed estimates before you can confirm the weekly workload.
-        </p>
+      {brief.tasks.length > 0 && (
+        <div className="space-y-1">
+          <h2 className="font-sub text-lg font-semibold">Weekly workload</h2>
+          <p id="estimate-help" className="text-sm text-muted-foreground">
+            Enter hours in 15-minute steps. Leave unknown estimates blank. Held and unassigned tasks
+            don’t count toward anyone’s week. Estimates reset when you leave this page or generate a new split.
+          </p>
+        </div>
       )}
 
       {splitError ? (
@@ -328,7 +352,8 @@ export default function TeamPage() {
         </div>
       ) : brief.tasks.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {brief.team.map((member) => {
+          {brief.team.map((member, index) => {
+            const load = loads[index];
             const laneTasks = brief.tasks.filter(
               (t) => !t.onHold && t.ownerId === member.id
             );
@@ -353,6 +378,17 @@ export default function TeamPage() {
                     {member.hoursPerWeek}h/wk
                   </span>
                 </div>
+                {laneTasks.length > 0 && (
+                  <p role="status" aria-label={`Weekly workload for ${member.name}`}
+                    className={load.overBy ? "text-sm font-semibold text-destructive" : "text-sm text-foreground"}>
+                    {load.knownHours} of {member.hoursPerWeek} h · {load.overBy
+                      ? `${load.overBy} h over${load.missing.length ? " or more" : ""}`
+                      : load.missing.length ? "Capacity unverified"
+                      : load.knownHours === member.hoursPerWeek ? "At capacity"
+                      : `${member.hoursPerWeek - load.knownHours} h available`}
+                    {load.missing.length > 0 && ` · ${load.missing.length} estimate${load.missing.length === 1 ? "" : "s"} missing`}
+                  </p>
+                )}
                 {laneTasks.length === 0 ? (
                   <p className="font-sans text-sm text-muted-foreground">
                     No tasks assigned to {member.name}.
@@ -363,6 +399,8 @@ export default function TeamPage() {
                       <TaskCard
                         key={task.id}
                         task={task}
+                        estimate={drafts.get(task.id) ?? ""}
+                        onEstimate={updateEstimate}
                         team={brief.team}
                         onDragStart={() => setDraggedTaskId(task.id)}
                         onReassign={(ownerId) => reassignTask(task.id, ownerId)}
@@ -400,6 +438,8 @@ export default function TeamPage() {
                   <TaskCard
                     key={task.id}
                     task={task}
+                    estimate={drafts.get(task.id) ?? ""}
+                    onEstimate={updateEstimate}
                     team={brief.team}
                     onDragStart={() => setDraggedTaskId(task.id)}
                     onReassign={(ownerId) => reassignTask(task.id, ownerId)}
@@ -416,15 +456,20 @@ export default function TeamPage() {
 
 function TaskCard({
   task,
+  estimate,
+  onEstimate,
   team,
   onDragStart,
   onReassign,
 }: {
   task: Task;
+  estimate: string;
+  onEstimate: (id: string, value: string) => void;
   team: TeamMember[];
   onDragStart: () => void;
   onReassign: (ownerId: string | null) => void;
 }) {
+  const invalid = estimate !== "" && estimateHours(estimate) === undefined;
   return (
     <li
       draggable={!task.onHold}
@@ -454,6 +499,16 @@ function TaskCard({
       ) : null}
       {!task.onHold ? (
         <div className="space-y-1 pt-1">
+          <label htmlFor={`estimate-${task.id}`} className="block text-xs font-medium text-muted-foreground">
+            Estimated hours for {task.id}
+          </label>
+          <Input id={`estimate-${task.id}`} type="number" min={0} step={0.25} inputMode="decimal"
+            placeholder="Unknown" value={estimate} aria-invalid={invalid}
+            aria-describedby={invalid ? `estimate-error-${task.id}` : "estimate-help"}
+            onChange={event => onEstimate(task.id, event.target.value)} />
+          {invalid && <p className="text-sm text-destructive" id={`estimate-error-${task.id}`}>
+            Enter zero or more hours in steps of 0.25.
+          </p>}
           <label
             htmlFor={`assign-${task.id}`}
             className="block font-sans text-xs font-medium text-muted-foreground"
