@@ -25,6 +25,15 @@ Routes: `/` (landing, **Try the demo**) → `/dashboard` or `/intake` → **Use 
 | 2:35–2:45 | Stop state | Keep answering until the **Brief is ready** state shows | "The engine decides when to stop, not the model." |
 | 2:45–3:00 | Hand-off & WIP | Click the `Hand-off` step (`/interview#handoff`), **Download shareable files**, then open **Scope Creep Check** or `/dashboard#coming-round-3` | "Shareable files match the brief, and Round 3 WIP cards (Scope Creep Check, Client Live Link, Voice & Chat Intake) show what's next." |
 
+## 30-second Round 3 token estimator demo
+
+1. Open the sample bakery brief and go to **Hand-off → Plan prompt → Estimate tokens**.
+2. Expand **Rosie’s Bakery · PLAN_PROMPT.md** to show the exact reviewed sample handoff behind the estimates.
+3. Keep GPT selected and add Claude and DeepSeek from **Models**.
+4. Switch from **Standard** to **Detailed**. The shared output budget rises from 768 to 1,536 and each estimated total updates. Point out **Preview · Illustrative estimates**.
+
+From a different brief, click **Try with sample brief** inside the estimator to open the same preview.
+
 ## 10-minute demo
 
 Use the 3-minute beats, then add:
