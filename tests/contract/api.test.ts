@@ -4,6 +4,9 @@ import bakeryJson from "../../fixtures/mockBriefs/bakery.json";
 import type { Brief, Question } from "@/engine/types";
 import { POST as questionPOST } from "@/app/api/question/route";
 import { POST as followupPOST } from "@/app/api/followup/route";
+import { POST as scopeCheckPOST } from "@/app/api/scope-check/route";
+import { middleware } from "@/middleware";
+import { NextRequest } from "next/server";
 import {
   QuestionResponseSchema,
   FollowupResponseSchema,
@@ -150,5 +153,65 @@ describe("POST /api/followup", () => {
     expect(res.status).toBe(400);
     const json = ApiErrorSchema.parse(await res.json());
     expect(json.error.code).toBe("BAD_INPUT");
+  });
+});
+
+describe("request hardening", () => {
+  it("rejects chunked >64KB body with 413 BAD_INPUT", async () => {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode('{"a":"' + "x".repeat(66_000) + '"}'));
+        controller.close();
+      },
+    });
+    const req = new Request("http://localhost/api/question", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: stream,
+      duplex: "half",
+    } as RequestInit);
+    const res = await questionPOST(req);
+    expect(res.status).toBe(413);
+    const data = ApiErrorSchema.parse(await res.json());
+    expect(data.error.code).toBe("BAD_INPUT");
+  });
+
+  it("rejects non-JSON Content-Type with 400 BAD_INPUT", async () => {
+    const req = new Request("http://localhost/api/question", {
+      method: "POST",
+      headers: { "content-type": "text/plain" },
+      body: questionBody(bakery.request),
+    });
+    const res = await questionPOST(req);
+    expect(res.status).toBe(400);
+    const data = ApiErrorSchema.parse(await res.json());
+    expect(data.error.code).toBe("BAD_INPUT");
+  });
+
+  it("rejects empty body with 400 BAD_INPUT", async () => {
+    const res = await questionPOST(post("http://localhost/api/question", ""));
+    expect(res.status).toBe(400);
+    const data = ApiErrorSchema.parse(await res.json());
+    expect(data.error.code).toBe("BAD_INPUT");
+  });
+
+  it("keeps 501 WIP stubs unread", async () => {
+    const res = await scopeCheckPOST();
+    expect(res.status).toBe(501);
+  });
+
+  it("rate limits /api/health like other API routes and omits unsafe-eval in prod CSP", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const res = await middleware(new NextRequest("http://localhost/api/health"));
+      expect(res.status).toBe(200);
+      expect(res.headers.get("X-RateLimit-Limit")).not.toBeNull();
+      const csp = res.headers.get("Content-Security-Policy") ?? "";
+      expect(csp).not.toContain("unsafe-eval");
+      expect(res.headers.get("Strict-Transport-Security")).toContain("max-age=31536000");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

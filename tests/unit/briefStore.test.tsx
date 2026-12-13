@@ -15,6 +15,7 @@ import {
   deriveTitle,
   loadCollection,
   parseCollection,
+  sortedBriefs,
 } from "@/engine/store/briefCollection";
 import type { Brief } from "@/engine/types";
 
@@ -155,5 +156,28 @@ describe("collection actions", () => {
     );
     expect(result.current.multi.briefs).toHaveLength(1);
     expect(result.current.single.brief.request).toBe(bakeryBrief.request);
+  });
+});
+
+describe("sortedBriefs", () => {
+  it("sorts mixed-offset ISO timestamps and invalid dates transitively", () => {
+    const mk = (id: string, updatedAt: string) => ({
+      id,
+      title: id,
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt,
+      state: bakeryBrief,
+    });
+    const list = sortedBriefs({
+      version: 2,
+      activeId: null,
+      briefs: {
+        b: mk("b", "2026-01-01T10:00:00Z"),
+        a: mk("a", "2026-01-01T16:00:00+05:30"), // 10:30Z -> newest
+        c: mk("c", "not-a-date"),
+        d: mk("d", "2026-01-01T10:00:00Z"), // tie with b -> b before d
+      },
+    });
+    expect(list.map((x) => x.id)).toEqual(["a", "b", "d", "c"]);
   });
 });

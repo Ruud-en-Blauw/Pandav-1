@@ -11,7 +11,13 @@ import {
   type BuddySignalId,
   type BuddyTip,
 } from "./rules";
-import { readBuddyPrefs, writeBuddyPrefs } from "./storage";
+import {
+  readBuddyPosition,
+  readBuddyPrefs,
+  writeBuddyPosition,
+  writeBuddyPrefs,
+  type BuddyPosition,
+} from "./storage";
 
 const TYPING_GRACE_MS = 2_000;
 const IDLE_TICK_MS = 5_000;
@@ -30,6 +36,9 @@ export function useAdvisorBuddy(options: UseAdvisorBuddyOptions = {}) {
   const nowFn = useMemo(() => options.now ?? (() => Date.now()), [options.now]);
 
   const [prefs, setPrefs] = useState<BuddyPrefs>(() => readBuddyPrefs());
+  const [position, setPositionState] = useState<BuddyPosition | null>(() =>
+    readBuddyPosition()
+  );
   const [isTyping, setIsTyping] = useState(false);
   const [idleMs, setIdleMs] = useState(0);
   const [recentSignal, setRecentSignal] = useState<BuddySignalId | null>(null);
@@ -188,11 +197,41 @@ export function useAdvisorBuddy(options: UseAdvisorBuddyOptions = {}) {
     }));
   }, [updatePrefs]);
 
+  const unmute = useCallback(() => {
+    updatePrefs((prev) => ({
+      ...prev,
+      muted: false,
+      snoozeUntil: 0,
+    }));
+  }, [updatePrefs]);
+
+  const setPosition = useCallback((next: BuddyPosition) => {
+    if (!Number.isFinite(next.x) || !Number.isFinite(next.y)) return;
+    const rounded = { x: Math.round(next.x), y: Math.round(next.y) };
+    setPositionState(rounded);
+    writeBuddyPosition(rounded);
+  }, []);
+
+  const resetPosition = useCallback(() => {
+    setPositionState(null);
+    writeBuddyPosition(null);
+  }, []);
+
+  const now = nowFn();
+  const muted = prefs.muted;
+  const snoozed = !muted && prefs.snoozeUntil > now;
+
   return {
     tip,
     hydrated,
+    muted,
+    snoozed,
+    position,
+    setPosition,
+    resetPosition,
     dismissTip,
     snooze,
     toggleMute,
+    unmute,
   };
 }

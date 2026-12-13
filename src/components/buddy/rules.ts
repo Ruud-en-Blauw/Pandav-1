@@ -6,6 +6,8 @@ export const BUDDY_ALLOWED_ROUTES = [
   "/intake",
   "/review",
   "/interview",
+  "/readback",
+  "/team",
 ] as const;
 
 export type BuddyRoute = (typeof BUDDY_ALLOWED_ROUTES)[number];
@@ -42,7 +44,9 @@ export type BuddyHref =
   | "/intake"
   | "/review"
   | "/interview"
-  | "/interview#handoff";
+  | "/interview#handoff"
+  | "/readback"
+  | "/team";
 
 export type BuddyTip = {
   id: string;

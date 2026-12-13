@@ -6,6 +6,7 @@ import { needsReview, singleLine } from "./document";
 export { briefToMarkdown, briefToMarkdown as toBriefMd } from "./brief";
 export { contextToMarkdown, contextToMarkdown as toContextMd } from "./context";
 export { planPromptToMarkdown, planPromptToMarkdown as toPlanPromptMd, preparePlanPrompt, promptDecision } from "./planPrompt";
+export { buildSelfContainedHtml, classifyPoint, escapeHtml, GROUP_KEYS, GROUP_META, type ReadbackGroupKey } from "./readbackHtml";
 
 /** Keep the ranked client queue in order, with no internal identifiers or answer history. */
 export function clientQuestionsToText(brief: Brief): string {

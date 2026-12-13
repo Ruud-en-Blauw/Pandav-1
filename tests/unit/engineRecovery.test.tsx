@@ -77,7 +77,7 @@ it("retains v1 and reports a failed migration when writing is denied", () => {
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
   const { result } = mount();
   act(() => { vi.advanceTimersByTime(500); });
-  expect(result.current.saveStatus).toBe("Save failed");
+  expect(result.current.saveStatus).toBe("Storage full");
   expect(localStorage.getItem(STORAGE_KEY_V1)).toBe(raw);
   expect(result.current.brief.request).toBe(SAMPLE_BRIEF.request);
 });
@@ -108,8 +108,54 @@ it("pauses autosave on external changes before the pending timer can fire", () =
   act(() => {
     window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY_V2, newValue: "changed" }));
   });
-  expect(result.current.saveStatus).toBe("Unsaved");
+  expect(result.current.saveStatus).toBe("Conflict");
   expect(screen.getByRole("alert").textContent).toContain("another tab");
   unmount();
   expect(localStorage.getItem(STORAGE_KEY_V2)).toBeNull();
+});
+
+it("sets saveStatus to Saved (not Loading) on clean first visit with empty localStorage", () => {
+  const { result } = mount();
+  expect(result.current.hydrated).toBe(true);
+  expect(result.current.saveStatus).not.toBe("Loading");
+  expect(result.current.saveStatus).toBe("Saved");
+});
+
+it("recovers from Storage full via retrySave once quota frees", () => {
+  let fail = true;
+  const origSetItem = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, k: string, v: string) {
+    if (fail) throw new DOMException("Quota exceeded", "QuotaExceededError");
+    return origSetItem.call(this, k, v);
+  });
+  const { result } = mount();
+  act(() => { result.current.createBrief(SAMPLE_BRIEF); });
+  act(() => { vi.advanceTimersByTime(500); });
+  expect(result.current.saveStatus).toBe("Storage full");
+  fail = false;
+  act(() => { result.current.retrySave(); });
+  expect(result.current.saveStatus).toBe("Saved");
+});
+
+it("recovers from Conflict via reloadFromStorage or forceSaveLocal", () => {
+  const { result } = mount();
+  act(() => { result.current.createBrief(SAMPLE_BRIEF); });
+  act(() => { vi.advanceTimersByTime(500); });
+  const otherTab = JSON.stringify({ version: 2, activeId: null, briefs: {} });
+  localStorage.setItem(STORAGE_KEY_V2, otherTab);
+  act(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY_V2, newValue: otherTab }));
+  });
+  expect(result.current.saveStatus).toBe("Conflict");
+  act(() => { result.current.forceSaveLocal(); });
+  expect(result.current.saveStatus).toBe("Saved");
+
+  localStorage.setItem(STORAGE_KEY_V2, otherTab);
+  act(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY_V2, newValue: otherTab }));
+  });
+  expect(result.current.saveStatus).toBe("Conflict");
+  act(() => { result.current.reloadFromStorage(); });
+  expect(result.current.saveStatus).toBe("Saved");
+  expect(result.current.briefs).toHaveLength(0);
 });

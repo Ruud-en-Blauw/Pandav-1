@@ -75,3 +75,60 @@ export function writeBuddyPrefs(
     // Ignore storage quota / privacy mode errors.
   }
 }
+
+export const BUDDY_POSITION_STORAGE_KEY = "briefready:buddy:pos:v1";
+
+export type BuddyPosition = {
+  x: number;
+  y: number;
+};
+
+export function readBuddyPosition(
+  storage?: Pick<Storage, "getItem" | "setItem">
+): BuddyPosition | null {
+  const store = getStorage(storage);
+  if (!store) return null;
+
+  try {
+    const raw = store.getItem(BUDDY_POSITION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return null;
+    }
+    const obj = parsed as Record<string, unknown>;
+    if (
+      typeof obj.x === "number" &&
+      Number.isFinite(obj.x) &&
+      typeof obj.y === "number" &&
+      Number.isFinite(obj.y)
+    ) {
+      return { x: obj.x, y: obj.y };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeBuddyPosition(
+  pos: BuddyPosition | null,
+  storage?: Pick<Storage, "getItem" | "setItem">
+): void {
+  const store = getStorage(storage);
+  if (!store) return;
+
+  try {
+    if (pos === null) {
+      store.setItem(BUDDY_POSITION_STORAGE_KEY, "");
+      return;
+    }
+    if (!Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return;
+    store.setItem(
+      BUDDY_POSITION_STORAGE_KEY,
+      JSON.stringify({ x: Math.round(pos.x), y: Math.round(pos.y) })
+    );
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
+}

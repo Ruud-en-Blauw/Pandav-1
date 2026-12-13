@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { Check, CheckCircle2, Copy, Download, Link2, MessageSquareWarning, Send } from "lucide-react";
+import { exportView } from "@/engine";
 import { useBrief } from "@/engine/store/BriefProvider";
 import type { Mode, Point } from "@/engine/types";
 import { ModeSegmentedControl } from "@/components/feedback/ModeTag";
@@ -15,90 +16,12 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { GlassButton } from "@/components/glass/GlassButton";
-
-type ReadbackGroupKey = "fixed" | "flex" | "out_of_scope" | "still_needed";
-
-const GROUP_META: Record<ReadbackGroupKey, { title: string; subtitle: string }> = {
-  fixed: {
-    title: "Fixed",
-    subtitle: "Confirmed requirements that are locked in as stated.",
-  },
-  flex: {
-    title: "Left to us",
-    subtitle: "Confirmed goals where we have flexibility on how to deliver.",
-  },
-  out_of_scope: {
-    title: "Not included",
-    subtitle: "Explicitly out of scope for this project.",
-  },
-  still_needed: {
-    title: "Still needed",
-    subtitle: "Open items that need confirmation before work begins.",
-  },
-};
-
-const GROUP_KEYS: ReadbackGroupKey[] = ["fixed", "flex", "out_of_scope", "still_needed"];
-
-function classifyPoint(point: Point): ReadbackGroupKey {
-  if (point.kind === "out_of_scope") return "out_of_scope";
-  if (point.status !== "confirmed" || point.mode === "unset") return "still_needed";
-  if (point.mode === "lock") return "fixed";
-  return "flex";
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
-
-function buildSelfContainedHtml(
-  who: string,
-  points: Point[],
-  corrections: { pointId: string; text: string }[]
-): string {
-  const corrByPoint = new Map(corrections.map((c) => [c.pointId, c.text]));
-  const sections = GROUP_KEYS.map((key) => {
-    const items = points.filter((p) => classifyPoint(p) === key);
-    if (items.length === 0) return "";
-    const rows = items
-      .map((p) => {
-        const quote =
-          p.status !== "missing" && p.evidence?.quote
-            ? `<blockquote>"${escapeHtml(p.evidence.quote)}"</blockquote>`
-            : `<p><em>To be confirmed</em></p>`;
-        const corr = corrByPoint.get(p.id);
-        const corrHtml = corr
-          ? `<p><strong>Requested fix:</strong> ${escapeHtml(corr)}</p>`
-          : "";
-        return `<li><p><strong>${escapeHtml(p.id)}</strong> (${escapeHtml(p.mode)}) — ${escapeHtml(p.text)}</p>${quote}${corrHtml}</li>`;
-      })
-      .join("");
-    return `<section><h2>${escapeHtml(GROUP_META[key].title)}</h2><p>${escapeHtml(GROUP_META[key].subtitle)}</p><ul>${rows}</ul></section>`;
-  }).join("");
-
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Project Read-back${who ? ` — ${escapeHtml(who)}` : ""}</title>
-<style>
-body{font-family:system-ui,-apple-system,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#1c1917;background:#faf7f2;line-height:1.6}
-section{background:#fff;border:1px solid rgba(28,25,23,.14);border-radius:12px;padding:1.25rem;margin-bottom:1.25rem}
-blockquote{font-family:ui-monospace,monospace;border-left:3px solid #1c1917;padding:.5rem .75rem;background:#f3eee6;margin:.5rem 0}
-ul{padding-left:1.25rem}
-</style>
-</head>
-<body>
-<h1>Project Read-back${who ? ` for ${escapeHtml(who)}` : ""}</h1>
-<p>Every item below comes directly from your request and our review.</p>
-${sections}
-</body>
-</html>`;
-}
+import {
+  buildSelfContainedHtml,
+  classifyPoint,
+  GROUP_KEYS,
+  GROUP_META,
+} from "@/engine/exports/readbackHtml";
 
 export default function ReadbackPage() {
   const { brief, dispatch, hydrated } = useBrief();
@@ -155,7 +78,7 @@ export default function ReadbackPage() {
   const checkedCount = brief.points.filter((p) => verifiedIds.includes(p.id)).length;
   const progressPercent = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
   const allChecked = totalCount > 0 && checkedCount === totalCount && correctionMap.size === 0;
-  const isApproved = brief.readback.status === "approved";
+  const isApproved = exportView(brief).approved;
 
   const markLooksRight = (pointId: string) => {
     setVerifiedIds((prev) => (prev.includes(pointId) ? prev : [...prev, pointId]));
@@ -187,7 +110,7 @@ export default function ReadbackPage() {
     link.href = url;
     link.download = "briefready-readback.html";
     link.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
     show("Downloaded self-contained read-back HTML");
   };
 
@@ -464,6 +387,7 @@ function ReadbackLine({
           </label>
           <Input
             id={`fix-${point.id}`}
+            maxLength={1000}
             value={draftFix}
             onChange={(e) => setDraftFix(e.target.value)}
             placeholder="Describe what needs correcting..."

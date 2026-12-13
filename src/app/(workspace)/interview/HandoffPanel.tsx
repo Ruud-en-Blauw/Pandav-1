@@ -7,6 +7,7 @@ import {
   briefToMarkdown,
   clientQuestionsToText,
   contextToMarkdown,
+  deriveWorkflowState,
   preparePlanPrompt,
 } from "@/engine";
 import { SAMPLE_BRIEF, useBrief } from "@/engine/store/BriefProvider";
@@ -51,6 +52,7 @@ export function HandoffPanel() {
   const [scopeCheckOpen, setScopeCheckOpen] = useState(false);
   const [scopeCheckMessage, setScopeCheckMessage] = useState<string | null>(null);
 
+  const workflow = deriveWorkflowState(brief);
   const prompt = preparePlanPrompt(brief);
   const isBakeryDraft = !prompt.allowed && brief.request === SAMPLE_BRIEF.request &&
     brief.questions.length === 0 && brief.readback.corrections.length === 0 &&
@@ -248,6 +250,21 @@ export function HandoffPanel() {
           })}
         </Tabs>
       </Card>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-3">
+        <div className="text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">Next: {workflow.nextStep.label}</span>
+          {" — "}
+          {workflow.nextStep.description}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <GlassButton variant="glass" href={workflow.optionalStages.readback.href}>
+            Read-back
+          </GlassButton>
+          <GlassButton variant="glass" href={workflow.optionalStages.team.href}>
+            Team
+          </GlassButton>
+        </div>
+      </div>
     </section>
   );
 }

@@ -49,7 +49,7 @@ BriefReady is a web app where a builder pastes one client request and gets an ev
 - **Demo sign-in.** Simulated sign-in, `sessionStorage` only (`src/lib/demoAuth.ts`, key `briefready:demo-identity`). No accounts, no network, no cookies. Decided: Hardhik, 2026-12-11; Raj to confirm in this PR.
 - **Auth adapter (`src/lib/auth`).** Off by default. The Auth.js adapter is active only when `NEXT_PUBLIC_AUTH_MODE=authjs`; any other value is the simulated demo. Turning it on adds real accounts and cookies, so it needs a change to rule §2.6 approved first. See `docs/auth.md`. Decided: Hardhik, 2026-12-11; Raj to confirm in this PR.
 - **Multiple briefs in this browser.** Stored in `localStorage` key `briefready:v2`, migrated from `briefready:v1` (store in `src/engine/store`). No server storage and no logging. Decided: Hardhik, 2026-12-11; Raj to confirm in this PR.
-- **Theme.** "Ink & Amber" with light and dark themes replaces the Luna palette; choice stored in `localStorage` key `briefready:theme`. Tokens in §10. Decided: Hardhik, 2026-12-11; Raj to confirm in this PR.
+- **Theme.** "LUNA" palette (`#A7EBF2`, `#54ACBF`, `#26658C`, `#023859`, `#011C40`) with light and dark themes; choice stored in `localStorage` key `briefready:theme`. Tokens in §10. Decided: CEO / Hardhik, 2026-12-14; Raj to confirm in this PR.
 
 ## 4. Tech stack
 
@@ -224,35 +224,35 @@ type ApiError = { error: { code: "BAD_INPUT" | "RATE_LIMITED" | "AI_TIMEOUT" | "
 
 ## 10. Design system
 
-Theme "Ink & Amber". Tokens live in `src/styles/tokens.css` (single token file). Light is the default (`:root`); dark applies with the `.dark` class on `<html>`; the choice is stored in `localStorage` key `briefready:theme`. Components use tokens only, never raw hex. Values below are copied verbatim from `src/styles/tokens.css`; if they differ, the file wins and this table is wrong.
+Theme "LUNA" (`#A7EBF2`, `#54ACBF`, `#26658C`, `#023859`, `#011C40`). Tokens live in `src/styles/tokens.css` (single token file). Light is the default (`:root`); dark applies with the `.dark` class on `<html>`; the choice is stored in `localStorage` key `briefready:theme`. Components use tokens only, never raw hex. Values below are copied verbatim from `src/styles/tokens.css`; if they differ, the file wins and this table is wrong.
 
 | Token | Light (`:root`) | Dark (`.dark`) |
 |---|---|---|
-| `--background` | `#faf7f2` | `#14110f` |
-| `--foreground` | `#1c1917` | `#f5efe6` |
-| `--card` | `#ffffff` | `#1e1a17` |
-| `--card-foreground` | `#1c1917` | `#f5efe6` |
-| `--popover` | `#ffffff` | `#1e1a17` |
-| `--popover-foreground` | `#1c1917` | `#f5efe6` |
-| `--elevated` | `#f3eee6` | `#27221e` |
-| `--primary` | `#b45309` | `#f2a93b` |
-| `--primary-foreground` | `#ffffff` | `#1a1206` |
-| `--secondary` | `#f3eee6` | `#27221e` |
-| `--secondary-foreground` | `#1c1917` | `#f5efe6` |
-| `--muted` | `#f3eee6` | `#27221e` |
-| `--muted-foreground` | `#6b6259` | `#b8aea2` |
-| `--accent` | `#f3eee6` | `#2e2721` |
-| `--accent-foreground` | `#1c1917` | `#f5efe6` |
-| `--destructive` | `#b3412a` | `#e07a5f` |
-| `--border` | `rgba(28, 25, 23, 0.12)` | `rgba(245, 239, 230, 0.12)` |
-| `--input` | `rgba(28, 25, 23, 0.32)` | `rgba(245, 239, 230, 0.28)` |
-| `--ring` | `#b45309` | `#f2a93b` |
-| `--status-confirmed` | `#3a7549` | `#8fb996` |
-| `--status-unclear` | `#8a5a00` | `#e9c46a` |
-| `--status-missing` | `#b3412a` | `#e07a5f` |
-| `--status-tint` | `6%` | `14%` |
+| `--background` | `#f2fbfc` | `#011C40` |
+| `--foreground` | `#011C40` | `#eaf8fa` |
+| `--card` | `#ffffff` | `#023859` |
+| `--card-foreground` | `#011C40` | `#eaf8fa` |
+| `--popover` | `#ffffff` | `#023859` |
+| `--popover-foreground` | `#011C40` | `#eaf8fa` |
+| `--elevated` | `#e6f6f9` | `#0a466b` |
+| `--primary` | `#023859` | `#A7EBF2` |
+| `--primary-foreground` | `#ffffff` | `#011C40` |
+| `--secondary` | `#dcf2f6` | `#0a466b` |
+| `--secondary-foreground` | `#011C40` | `#eaf8fa` |
+| `--muted` | `#dcf2f6` | `#0a466b` |
+| `--muted-foreground` | `#1e4d6b` | `#A7EBF2` |
+| `--accent` | `#cdecf2` | `#13547c` |
+| `--accent-foreground` | `#011C40` | `#eaf8fa` |
+| `--destructive` | `#ad3b24` | `#e68267` |
+| `--border` | `rgba(1, 28, 64, 0.13)` | `rgba(167, 235, 242, 0.18)` |
+| `--input` | `rgba(1, 28, 64, 0.28)` | `rgba(167, 235, 242, 0.3)` |
+| `--ring` | `#26658C` | `#54ACBF` |
+| `--status-confirmed` | `#2f6e40` | `#8fc498` |
+| `--status-unclear` | `#8a5600` | `#f0ca72` |
+| `--status-missing` | `#ad3b24` | `#e68267` |
+| `--status-tint` | `8%` | `15%` |
 
-Also defined once and shared by both themes: `--radius: 0.75rem`; `--brand-amber: #f2a93b` (decorative fills only, never text). `--confirmed-fg/-bg`, `--unclear-fg/-bg`, `--missing-fg/-bg` and `--on-hold-fg/-bg` are derived from the status tokens, the card and the muted tokens; `--glass`, `--glass-highlight` and `--glass-shadow` are derived glass surfaces. Read them from `tokens.css`, do not copy them elsewhere.
+Also defined once and shared by both themes: `--radius: 0.875rem`; `--luna-light-aqua: #A7EBF2`; `--luna-aqua: #54ACBF`; `--luna-teal: #26658C`; `--luna-navy: #023859`; `--luna-midnight: #011C40`; `--brand-amber: var(--luna-aqua)` (decorative fills only, never text). `--confirmed-fg/-bg`, `--unclear-fg/-bg`, `--missing-fg/-bg` and `--on-hold-fg/-bg` are derived from the status tokens, the card and the muted tokens; `--glass`, `--glass-highlight` and `--glass-shadow` are derived glass surfaces. Read them from `tokens.css`, do not copy them elsewhere.
 
 Fonts loaded in `src/app/layout.tsx` via `next/font/google` (mapped to utilities in `src/app/globals.css`): Cormorant Garamond 500/600/700 (display headlines, `--font-cormorant`), Pinyon Script 400 (accent script, `--font-pinyon`), Montserrat 500/600/700 (sub-heads and labels, `--font-montserrat`), Source Sans 3 400/600 (UI and body, `--font-source-sans`), JetBrains Mono (code and quotes, `--font-jetbrains-mono`). `globals.css` lists `Capri` and `Red Velvet` ahead of Cormorant and Pinyon, but no `@font-face` for them exists in the repo, so today they fall back to the Google fonts above.
 

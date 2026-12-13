@@ -7,11 +7,15 @@ import {
   type BuddyPrefs,
 } from "@/components/buddy/rules";
 import {
+  BUDDY_POSITION_STORAGE_KEY,
   BUDDY_STORAGE_KEY,
   DEFAULT_BUDDY_PREFS,
+  readBuddyPosition,
   readBuddyPrefs,
+  writeBuddyPosition,
   writeBuddyPrefs,
 } from "@/components/buddy/storage";
+import { isSafeInternalHref } from "@/components/buddy/AdvisorBuddy";
 
 function makePrefs(overrides: Partial<BuddyPrefs> = {}): BuddyPrefs {
   return {
@@ -57,7 +61,7 @@ function makeThresholdBrief(): Brief {
 describe("selectBuddyTip", () => {
   it("returns null outside allowlisted routes", () => {
     const tip = selectBuddyTip({
-      pathname: "/team",
+      pathname: "/signin",
       brief: makeThresholdBrief(),
       prefs: makePrefs(),
       now: 100_000,
@@ -283,5 +287,46 @@ describe("readBuddyPrefs / writeBuddyPrefs", () => {
 
     writeBuddyPrefs(prefs, storage);
     expect(JSON.parse(store.get(BUDDY_STORAGE_KEY) ?? "{}")).toEqual(prefs);
+  });
+});
+
+describe("10-02-01 routes, href safety, and position storage", () => {
+  it("allows /readback and /team routes", () => {
+    const brief = makeThresholdBrief();
+    for (const pathname of ["/readback", "/team"]) {
+      const tip = selectBuddyTip({
+        pathname,
+        hash: "",
+        brief,
+        prefs: makePrefs(),
+        now: 10_000,
+        idleMs: 0,
+        recentSignal: null,
+      });
+      expect(tip).not.toBeNull();
+    }
+  });
+
+  it("rejects unsafe hrefs such as /\\evil.com and //evil.com", () => {
+    expect(isSafeInternalHref("/interview#handoff")).toBe(true);
+    expect(isSafeInternalHref("/\\evil.com")).toBe(false);
+    expect(isSafeInternalHref("//evil.com")).toBe(false);
+    expect(isSafeInternalHref("https://evil.com")).toBe(false);
+  });
+
+  it("falls back to null for non-finite position coordinates", () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+    };
+    store.set(BUDDY_POSITION_STORAGE_KEY, JSON.stringify({ x: "NaN", y: 10 }));
+    expect(readBuddyPosition(storage)).toBeNull();
+    writeBuddyPosition({ x: Number.POSITIVE_INFINITY, y: 10 }, storage);
+    expect(readBuddyPosition(storage)).toBeNull();
+    writeBuddyPosition({ x: 42, y: 84 }, storage);
+    expect(readBuddyPosition(storage)).toEqual({ x: 42, y: 84 });
   });
 });

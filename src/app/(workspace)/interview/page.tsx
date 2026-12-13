@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { deriveWorkflowState } from "@/engine";
 import { useBrief } from "@/engine/store/BriefProvider";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,6 +35,8 @@ export default function InterviewPage() {
 
   if (brief.request.trim().length === 0) return <EmptyBriefState />;
 
+  const workflow = deriveWorkflowState(brief);
+
   return (
     <div className="mx-auto max-w-7xl space-y-6 sm:space-y-8">
       <PageHeader
@@ -41,9 +44,17 @@ export default function InterviewPage() {
         title="Interview"
         description="Answer one question at a time. Your brief updates as you go."
         action={
-          <GlassButton variant="glass" href="/interview#handoff">
-            Go to hand-off
-          </GlassButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <GlassButton variant="glass" href={workflow.nextStep.href}>
+              {workflow.nextStep.label}
+            </GlassButton>
+            <GlassButton variant="glass" href={workflow.optionalStages.readback.href}>
+              Read-back
+            </GlassButton>
+            <GlassButton variant="glass" href={workflow.optionalStages.team.href}>
+              Team
+            </GlassButton>
+          </div>
         }
       />
 

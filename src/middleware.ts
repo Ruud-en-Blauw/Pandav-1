@@ -6,10 +6,13 @@ const DEFAULT_RATE_LIMIT_PER_MIN = 20;
 type RateBucket = { count: number; resetAt: number };
 const memoryBuckets = new Map<string, RateBucket>();
 
-export const SECURITY_HEADERS: Record<string, string> = {
-  "Content-Security-Policy": [
+function buildCsp(isProd: boolean): string {
+  const scriptSrc = isProd
+    ? "script-src 'self' 'unsafe-inline'"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
+  return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+    scriptSrc,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
@@ -17,27 +20,63 @@ export const SECURITY_HEADERS: Record<string, string> = {
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-  ].join("; "),
+  ].join("; ");
+}
+
+const isProdEnv = process.env.NODE_ENV === "production";
+
+export const SECURITY_HEADERS: Record<string, string> = {
+  "Content-Security-Policy": buildCsp(isProdEnv),
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "X-Content-Type-Options": "nosniff",
+  ...(isProdEnv
+    ? { "Strict-Transport-Security": "max-age=31536000; includeSubDomains" }
+    : {}),
 };
 
 function applySecurityHeaders(res: NextResponse): NextResponse {
+  const isProd = process.env.NODE_ENV === "production";
   for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
     res.headers.set(key, value);
+  }
+  res.headers.set("Content-Security-Policy", buildCsp(isProd));
+  if (isProd) {
+    res.headers.set(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains"
+    );
+  } else {
+    res.headers.delete("Strict-Transport-Security");
   }
   return res;
 }
 
+const VALID_IP_RE = /^[0-9a-fA-F:.]{1,64}$/;
+
+function sanitizeIp(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  return VALID_IP_RE.test(trimmed) ? trimmed : null;
+}
+
 function getClientIp(req: NextRequest): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+  if (process.env.VERCEL === "1") {
+    const vercelIp = sanitizeIp(
+      req.headers.get("x-vercel-forwarded-for")?.split(",")[0]
+    );
+    if (vercelIp) return vercelIp;
   }
-  return req.headers.get("x-real-ip")?.trim() || "127.0.0.1";
+  if (process.env.TRUST_PROXY === "1") {
+    const forwarded = sanitizeIp(
+      req.headers.get("x-forwarded-for")?.split(",")[0]
+    );
+    if (forwarded) return forwarded;
+    const realIp = sanitizeIp(req.headers.get("x-real-ip") ?? undefined);
+    if (realIp) return realIp;
+  }
+  return "direct-client";
 }
 
 function getRateLimitPerMin(): number {
@@ -58,7 +97,8 @@ async function checkRateLimit(
   const upstashToken = process.env.UPSTASH_REDIS_REST_TOKEN;
 
   if (upstashUrl && upstashToken) {
-    const key = `briefready:rl:${ip}:${bucketId}`;
+    const safeIp = VALID_IP_RE.test(ip) ? ip : "direct-client";
+    const key = `briefready:rl:${safeIp}:${bucketId}`;
     try {
       const res = await fetch(`${upstashUrl.replace(/\/$/, "")}/pipeline`, {
         method: "POST",
@@ -93,6 +133,11 @@ async function checkRateLimit(
     if (memoryBuckets.size > 1000) {
       for (const [k, v] of memoryBuckets.entries()) {
         if (v.resetAt <= now) memoryBuckets.delete(k);
+      }
+      while (memoryBuckets.size > 1000) {
+        const oldest = memoryBuckets.keys().next().value;
+        if (oldest === undefined) break;
+        memoryBuckets.delete(oldest);
       }
     }
     return { allowed: true, remaining: limit - 1, resetSeconds };

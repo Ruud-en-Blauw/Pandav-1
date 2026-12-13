@@ -54,7 +54,9 @@ it("verifies provider claims before returning an extraction", async () => {
   });
   try {
     const response = await extract(new Request("http://localhost/api/extract", {
-      method: "POST", body: JSON.stringify({ request }),
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ request }),
     }));
     expect(provider).toHaveBeenCalledWith({ request });
     expect(response.status).toBe(200);

@@ -186,22 +186,46 @@ describe("middleware", () => {
     const oversizedRes = await middleware(oversizedReq);
     expect(oversizedRes.status).toBe(413);
 
-    // Rate limit test: default 20/min; 21st request returns 429 RATE_LIMITED
-    for (let i = 0; i < 20; i++) {
-      const okRes = await middleware(
-        new NextRequest("http://localhost/api/health", {
+    const savedTrustProxy = process.env.TRUST_PROXY;
+    process.env.TRUST_PROXY = "1";
+    try {
+      // Rate limit test: default 20/min; 21st request returns 429 RATE_LIMITED
+      for (let i = 0; i < 20; i++) {
+        const okRes = await middleware(
+          new NextRequest("http://localhost/api/question", {
+            headers: { "x-forwarded-for": "10.0.0.99" },
+          })
+        );
+        expect(okRes.status).toBe(200);
+      }
+      const limitedRes = await middleware(
+        new NextRequest("http://localhost/api/question", {
           headers: { "x-forwarded-for": "10.0.0.99" },
         })
       );
-      expect(okRes.status).toBe(200);
+      expect(limitedRes.status).toBe(429);
+      const err = ApiErrorSchema.parse(await limitedRes.json());
+      expect(err.error.code).toBe("RATE_LIMITED");
+
+      // Without TRUST_PROXY, rotating x-forwarded-for does not reset the limit
+      delete process.env.TRUST_PROXY;
+      for (let i = 0; i < 20; i++) {
+        const okRes = await middleware(
+          new NextRequest("http://localhost/api/question", {
+            headers: { "x-forwarded-for": `10.0.1.${i}` },
+          })
+        );
+        expect(okRes.status).toBe(200);
+      }
+      const unTrustedLimited = await middleware(
+        new NextRequest("http://localhost/api/question", {
+          headers: { "x-forwarded-for": "10.0.1.99" },
+        })
+      );
+      expect(unTrustedLimited.status).toBe(429);
+    } finally {
+      if (savedTrustProxy === undefined) delete process.env.TRUST_PROXY;
+      else process.env.TRUST_PROXY = savedTrustProxy;
     }
-    const limitedRes = await middleware(
-      new NextRequest("http://localhost/api/health", {
-        headers: { "x-forwarded-for": "10.0.0.99" },
-      })
-    );
-    expect(limitedRes.status).toBe(429);
-    const err = ApiErrorSchema.parse(await limitedRes.json());
-    expect(err.error.code).toBe("RATE_LIMITED");
   });
 });

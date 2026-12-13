@@ -9,6 +9,8 @@ import {
   nextPoint,
   reducer,
   shouldStopInterview,
+  type AiRequestState,
+  type InterviewLoopState,
   type QuestionType,
 } from "@/engine";
 import { QuestionResponseSchema, FollowupResponseSchema } from "@/engine/api";
@@ -102,6 +104,21 @@ export function InterviewThread({
     : nextPoint(brief, skippedIds);
   const isStopped =
     stopped || autoStopped || (!currentQuestion && !candidatePoint);
+  const loopState: InterviewLoopState = isStopped
+    ? stopped
+      ? "stopped"
+      : "complete"
+    : currentQuestion
+      ? "asking"
+      : "idle";
+  const aiRequestState: AiRequestState =
+    loadingQuestion || submitting
+      ? { status: "loading" }
+      : error
+        ? { status: "error", error: error.message }
+        : { status: "idle" };
+  void loopState;
+  void aiRequestState;
 
   useEffect(() => {
     if (shouldFocusRef.current && currentQuestion) {

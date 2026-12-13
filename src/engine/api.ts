@@ -27,7 +27,7 @@ export const QuestionRequestSchema = z.object({
   point: PointSchema,
   context: z.object({
     request: z.string().max(8000),
-    answered: z.array(QuestionSchema),
+    answered: z.array(QuestionSchema).max(200),
   }),
 });
 
@@ -54,8 +54,10 @@ export const FollowupResponseSchema = z.object({
 });
 
 export const TeamSplitRequestSchema = z.object({
-  points: z.array(PointSchema.refine((point) => point.status === "confirmed")),
-  team: z.array(TeamMemberSchema).min(1),
+  points: z
+    .array(PointSchema.refine((point) => point.status === "confirmed"))
+    .max(100),
+  team: z.array(TeamMemberSchema).min(1).max(50),
 });
 
 export const TeamSplitResponseSchema = z.object({

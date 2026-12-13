@@ -173,7 +173,9 @@ describe("scrubSentryEvent", () => {
 describe("middleware", () => {
   it("attaches security headers and rate limits excessive API calls", async () => {
     const savedLimit = process.env.RATE_LIMIT_PER_MIN;
+    const savedTrustProxy = process.env.TRUST_PROXY;
     process.env.RATE_LIMIT_PER_MIN = "2";
+    process.env.TRUST_PROXY = "1";
     try {
       const makeReq = () =>
         new NextRequest("http://localhost/api/health", {
@@ -191,9 +193,31 @@ describe("middleware", () => {
       expect(r3.status).toBe(429);
       const err = ApiErrorSchema.parse(await r3.json());
       expect(err.error.code).toBe("RATE_LIMITED");
+
+      delete process.env.TRUST_PROXY;
+      const r4 = await middleware(
+        new NextRequest("http://localhost/api/question", {
+          headers: { "x-forwarded-for": "198.51.100.100" },
+        })
+      );
+      expect(r4.status).toBe(200);
+      const r5 = await middleware(
+        new NextRequest("http://localhost/api/question", {
+          headers: { "x-forwarded-for": "198.51.100.101" },
+        })
+      );
+      expect(r5.status).toBe(200);
+      const r6 = await middleware(
+        new NextRequest("http://localhost/api/question", {
+          headers: { "x-forwarded-for": "198.51.100.102" },
+        })
+      );
+      expect(r6.status).toBe(429);
     } finally {
       if (savedLimit === undefined) delete process.env.RATE_LIMIT_PER_MIN;
       else process.env.RATE_LIMIT_PER_MIN = savedLimit;
+      if (savedTrustProxy === undefined) delete process.env.TRUST_PROXY;
+      else process.env.TRUST_PROXY = savedTrustProxy;
     }
   });
 });
