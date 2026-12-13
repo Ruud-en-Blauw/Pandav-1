@@ -170,6 +170,61 @@ describe("ReadbackPage", () => {
 });
 
 describe("TeamPage", () => {
+  const plan: Brief = {
+    ...sample,
+    points: sample.points.map(p => ({ ...p, mode: "lock" })),
+    team: ["Maya", "Alex"].map(id => ({ id, name: id, hoursPerWeek: 20, skills: [] })),
+    tasks: ["T1", "T2", "T3", "T4"].map(id => ({
+      id, title: "Menu " + id, ownerId: "Maya", pointIds: ["P2"],
+      onHold: id === "T4", reason: id === "T4" ? "Waiting for photos" : "",
+    })),
+  };
+
+  it("shows a known overload even with missing effort and recalculates when work moves", async () => {
+    const { container } = render(wrap(<TeamPage />, plan));
+    const first = await screen.findByLabelText("Estimated hours for T1");
+    const second = screen.getByLabelText("Estimated hours for T2");
+    const third = screen.getByLabelText("Estimated hours for T3");
+    expect(screen.queryByLabelText("Estimated hours for T4")).toBeNull();
+    fireEvent.change(first, { target: { value: "12" } });
+    fireEvent.change(second, { target: { value: "16" } });
+    expect(screen.getByText(/28 of 20 h.*8 h over.*1 estimate missing/)).toBeTruthy();
+    fireEvent.change(second, { target: { value: "" } });
+    expect(screen.getByText(/12 of 20 h.*Capacity unverified.*2 estimates missing/)).toBeTruthy();
+    fireEvent.change(second, { target: { value: "16" } });
+    fireEvent.change(third, { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText("Assign T2"), { target: { value: "Alex" } });
+    expect(screen.getByText(/16 of 20 h.*4 h available/)).toBeTruthy();
+    expect(screen.getByText(/12 of 20 h.*8 h available/)).toBeTruthy();
+    fireEvent.change(first, { target: { value: "-1" } });
+    expect(screen.getByText(/Capacity unverified/)).toBeTruthy();
+    expect(first.getAttribute("aria-invalid")).toBe("true");
+    fireEvent.change(first, { target: { value: "19.75" } });
+    expect(screen.getByText(/19.75 of 20 h.*0.25 h available/)).toBeTruthy();
+    const results = await axe.run(container);
+    expect(results.violations.filter(v => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+  });
+
+  it("keeps estimates on a failed split and clears them when a new proposal reuses an ID", async () => {
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ tasks: [{ ...plan.tasks[0], title: "Revised menu" }] }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(wrap(<TeamPage />, plan));
+    const estimate = () => screen.findByLabelText<HTMLInputElement>("Estimated hours for T1");
+    fireEvent.change(await estimate(), { target: { value: "8" } });
+    const split = screen.getByRole("button", { name: "Split work" });
+    fireEvent.click(split);
+    await screen.findByRole("button", { name: "Try again" });
+    expect((await estimate()).value).toBe("8");
+    fireEvent.click(split);
+    await screen.findByText("Revised menu");
+    expect((await estimate()).value).toBe("");
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+      points: plan.points.slice(0, 2), team: plan.team,
+    });
+  });
+
   it("adds members, splits work via /api/team-split, and displays on-hold tasks", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
