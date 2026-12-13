@@ -19,6 +19,18 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
+      testIgnore: /ratelimit\.spec\.ts/,
+    },
+    {
+      name: "webkit",
+      use: { ...devices["Desktop Safari"] },
+      testIgnore: /ratelimit\.spec\.ts/,
+    },
+    {
+      name: "ratelimit",
+      testMatch: /ratelimit\.spec\.ts/,
+      fullyParallel: false,
+      use: { ...devices["Desktop Chrome"] },
     },
   ],
   webServer: useExternalServer
@@ -26,12 +38,13 @@ export default defineConfig({
     : {
         command: "pnpm start",
         url: BASE_URL,
-        reuseExistingServer: !process.env.CI,
+        reuseExistingServer: process.env.PLAYWRIGHT_NO_REUSE ? false : !process.env.CI,
         timeout: 120_000,
         env: {
           ...process.env,
           AI_PROVIDER: process.env.AI_PROVIDER ?? "mock",
           NEXT_PUBLIC_APP_ENV: process.env.NEXT_PUBLIC_APP_ENV ?? "preview",
+          NEXT_PUBLIC_AUTH_MODE: process.env.NEXT_PUBLIC_AUTH_MODE ?? "demo",
         },
       },
 });
