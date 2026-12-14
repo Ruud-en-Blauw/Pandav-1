@@ -46,7 +46,7 @@ export function exportView(brief: Brief) {
   const updated = stamp.test(brief.updatedAt) ? brief.updatedAt : "To be confirmed";
   const header = "Status: " + status + " · Updated: " + updated;
   const label = (p: Point) => flagged.has(p.id) ? "Review required" : markdown(p.text);
-  return { points, approved, excluded, supported, open, header, label };
+  return { points, approved, invalid, ready, status, excluded, supported, open, header, label };
 }
 
 /** List gaps absent from older snapshots, without inserting synthetic IDs into the handoff. */

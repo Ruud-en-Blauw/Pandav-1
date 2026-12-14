@@ -513,6 +513,7 @@ export default function IntakePage() {
                   <Input
                     id={`inline-intake-${field.key}`}
                     type="text"
+                    maxLength={field.key === "action" ? 500 : 300}
                     value={detailsDraft[field.key]}
                     onChange={(e) =>
                       setDetailsDraft((prev) => ({ ...prev, [field.key]: e.target.value }))

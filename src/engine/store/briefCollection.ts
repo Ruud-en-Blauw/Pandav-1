@@ -183,24 +183,51 @@ export function loadCollection(storage: Storage): LoadResult {
   return { ...empty, corrupt: true, recovery: v2 ?? v1 ?? undefined };
 }
 
+export type SaveResult =
+  | { ok: true }
+  | { ok: false; reason: "conflict" | "quota" | "unavailable" };
+
+function isQuotaError(err: unknown): boolean {
+  if (err instanceof DOMException) {
+    if (err.name === "QuotaExceededError" || err.code === 22 || err.code === 1014) {
+      return true;
+    }
+  }
+  return err instanceof Error && /quota/i.test(err.message);
+}
+
 /** Best-effort conflict detection. localStorage has no atomic compare-and-swap. */
+export function saveCollectionDetailed(
+  storage: Storage,
+  collection: BriefCollection,
+  opts: { removeV1?: boolean; expected?: Snapshot; force?: boolean } = {}
+): SaveResult {
+  try {
+    const expected = opts.expected ?? loadCollection(storage).snapshot;
+    if (!opts.force) {
+      if (!expected || storage.getItem(STORAGE_KEY_V2) !== expected.v2) {
+        return { ok: false, reason: "conflict" };
+      }
+      if (expected.v2 === null && storage.getItem(STORAGE_KEY_V1) !== expected.v1) {
+        return { ok: false, reason: "conflict" };
+      }
+    }
+    storage.setItem(STORAGE_KEY_V2, JSON.stringify(collection));
+    if (opts.removeV1 && expected && expected.v1 !== null && storage.getItem(STORAGE_KEY_V1) === expected.v1) {
+      storage.removeItem(STORAGE_KEY_V1);
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: isQuotaError(err) ? "quota" : "unavailable" };
+  }
+}
+
 export function saveCollection(
   storage: Storage,
   collection: BriefCollection,
   opts: { removeV1?: boolean; expected?: Snapshot } = {}
 ): boolean {
-  try {
-    const expected = opts.expected ?? loadCollection(storage).snapshot;
-    if (!expected || storage.getItem(STORAGE_KEY_V2) !== expected.v2) return false;
-    if (expected.v2 === null && storage.getItem(STORAGE_KEY_V1) !== expected.v1) return false;
-    storage.setItem(STORAGE_KEY_V2, JSON.stringify(collection));
-    if (opts.removeV1 && expected.v1 !== null && storage.getItem(STORAGE_KEY_V1) === expected.v1) {
-      storage.removeItem(STORAGE_KEY_V1);
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  return saveCollectionDetailed(storage, collection, opts).ok;
 }
 
 // ---------- reducer ----------
@@ -332,9 +359,15 @@ function structuredCloneSafe<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+function parseTimeMs(iso: string): number {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : -Infinity;
+}
+
 /** List the most recently updated briefs first. */
 export function sortedBriefs(collection: BriefCollection): BriefEntry[] {
-  return Object.values(collection.briefs).sort((a, b) =>
-    a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0
-  );
+  return Object.values(collection.briefs).sort((a, b) => {
+    const diff = parseTimeMs(b.updatedAt) - parseTimeMs(a.updatedAt);
+    return diff !== 0 ? diff : a.id.localeCompare(b.id);
+  });
 }

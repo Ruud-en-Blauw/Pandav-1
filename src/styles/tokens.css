@@ -1,41 +1,47 @@
-/* Single token source (SOURCE_OF_TRUTH.md §10). "Ink & Amber" frosted palette.
+/* Single token source (SOURCE_OF_TRUTH.md §10). "LUNA" frosted palette.
  * Light is the default (:root); dark applies with the `.dark` class on <html>.
  * Text pairs checked >= 4.5:1, ring >= 3:1. Status pairs always carry glyph + word.
  * Raw colour values live only in this file. */
 :root {
   color-scheme: light;
 
-  --background: #faf6ef;
-  --foreground: #191614;
+  --luna-light-aqua: #A7EBF2;
+  --luna-aqua: #54ACBF;
+  --luna-teal: #26658C;
+  --luna-navy: #023859;
+  --luna-midnight: #011C40;
+
+  --background: #f2fbfc;
+  --foreground: #011C40;
   --card: #ffffff;
-  --card-foreground: #191614;
+  --card-foreground: #011C40;
   --popover: #ffffff;
-  --popover-foreground: #191614;
-  --elevated: #f3ece1;
-  --primary: #a44a08;
+  --popover-foreground: #011C40;
+  --elevated: #e6f6f9;
+  --primary: #023859;
   --primary-foreground: #ffffff;
-  --secondary: #efe7da;
-  --secondary-foreground: #191614;
-  --muted: #efe7da;
-  --muted-foreground: #5f574f;
-  --accent: #ede3d3;
-  --accent-foreground: #191614;
+  --secondary: #dcf2f6;
+  --secondary-foreground: #011C40;
+  --muted: #dcf2f6;
+  --muted-foreground: #1e4d6b;
+  --accent: #cdecf2;
+  --accent-foreground: #011C40;
   --destructive: #ad3b24;
-  --border: rgba(25, 22, 20, 0.13);
-  --input: rgba(25, 22, 20, 0.28);
-  --ring: #a44a08;
+  --border: rgba(1, 28, 64, 0.13);
+  --input: rgba(1, 28, 64, 0.28);
+  --ring: #26658C;
   --radius: 0.875rem;
 
-  /* Decorative warm amber + atmospheric ambient tints for frosted glass depth. */
-  --brand-amber: #f2a93b;
-  --ambient-1: rgba(242, 169, 59, 0.22);
-  --ambient-2: rgba(58, 117, 73, 0.14);
-  --ambient-3: rgba(180, 83, 9, 0.12);
+  /* Decorative LUNA aqua + atmospheric ambient tints for frosted glass depth. */
+  --brand-amber: var(--luna-aqua);
+  --ambient-1: rgba(84, 172, 191, 0.22);
+  --ambient-2: rgba(167, 235, 242, 0.24);
+  --ambient-3: rgba(38, 101, 140, 0.14);
 
   /* Construction-site / WIP hazard tokens. */
-  --hazard-yellow: #f2a93b;
-  --hazard-ink: #191614;
-  --hazard-bg: color-mix(in oklab, var(--brand-amber) 12%, var(--card));
+  --hazard-yellow: #54ACBF;
+  --hazard-ink: #011C40;
+  --hazard-bg: color-mix(in oklab, var(--luna-aqua) 14%, var(--card));
   --hazard-border: color-mix(in oklab, var(--primary) 45%, var(--border));
   --hazard-fg: var(--foreground);
 
@@ -50,8 +56,8 @@
   --glass-border: color-mix(in oklab, var(--foreground) 14%, transparent);
   --glass-highlight: rgba(255, 255, 255, 0.72);
   --glass-shadow:
-    0 1px 2px rgba(25, 22, 20, 0.06),
-    0 10px 30px -6px rgba(25, 22, 20, 0.1);
+    0 1px 2px rgba(1, 28, 64, 0.06),
+    0 10px 30px -6px rgba(1, 28, 64, 0.1);
 
   /* Status tokens used by chips, marks and editor surfaces. */
   --confirmed-fg: var(--status-confirmed);
@@ -67,29 +73,29 @@
 .dark {
   color-scheme: dark;
 
-  --background: #12100e;
-  --foreground: #f6f0e6;
-  --card: #1d1916;
-  --card-foreground: #f6f0e6;
-  --popover: #201b18;
-  --popover-foreground: #f6f0e6;
-  --elevated: #28221e;
-  --primary: #f5b041;
-  --primary-foreground: #191205;
-  --secondary: #28221e;
-  --secondary-foreground: #f6f0e6;
-  --muted: #28221e;
-  --muted-foreground: #bfb5a8;
-  --accent: #312923;
-  --accent-foreground: #f6f0e6;
+  --background: #011C40;
+  --foreground: #eaf8fa;
+  --card: #023859;
+  --card-foreground: #eaf8fa;
+  --popover: #023859;
+  --popover-foreground: #eaf8fa;
+  --elevated: #0a466b;
+  --primary: #A7EBF2;
+  --primary-foreground: #011C40;
+  --secondary: #0a466b;
+  --secondary-foreground: #eaf8fa;
+  --muted: #0a466b;
+  --muted-foreground: #A7EBF2;
+  --accent: #13547c;
+  --accent-foreground: #eaf8fa;
   --destructive: #e68267;
-  --border: rgba(246, 240, 230, 0.14);
-  --input: rgba(246, 240, 230, 0.28);
-  --ring: #f5b041;
+  --border: rgba(167, 235, 242, 0.18);
+  --input: rgba(167, 235, 242, 0.3);
+  --ring: #54ACBF;
 
-  --ambient-1: rgba(245, 176, 65, 0.18);
-  --ambient-2: rgba(143, 185, 150, 0.13);
-  --ambient-3: rgba(230, 130, 103, 0.12);
+  --ambient-1: rgba(84, 172, 191, 0.2);
+  --ambient-2: rgba(167, 235, 242, 0.14);
+  --ambient-3: rgba(38, 101, 140, 0.18);
 
   --status-confirmed: #8fc498;
   --status-unclear: #f0ca72;
@@ -98,15 +104,15 @@
 
   --glass: color-mix(in oklab, var(--card) 68%, transparent);
   --glass-thick: color-mix(in oklab, var(--card) 82%, transparent);
-  --glass-border: rgba(246, 240, 230, 0.16);
-  --glass-highlight: rgba(255, 248, 235, 0.14);
+  --glass-border: rgba(167, 235, 242, 0.18);
+  --glass-highlight: rgba(167, 235, 242, 0.14);
   --glass-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.28),
-    0 16px 36px -8px rgba(0, 0, 0, 0.42);
+    0 2px 6px rgba(1, 28, 64, 0.34),
+    0 16px 36px -8px rgba(1, 28, 64, 0.5);
 
-  --hazard-yellow: #f5b041;
-  --hazard-ink: #12100e;
-  --hazard-bg: color-mix(in oklab, var(--brand-amber) 14%, var(--card));
+  --hazard-yellow: #54ACBF;
+  --hazard-ink: #011C40;
+  --hazard-bg: color-mix(in oklab, var(--luna-aqua) 18%, var(--card));
   --hazard-border: color-mix(in oklab, var(--primary) 50%, var(--border));
   --hazard-fg: var(--foreground);
 }

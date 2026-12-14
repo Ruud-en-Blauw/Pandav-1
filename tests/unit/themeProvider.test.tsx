@@ -87,4 +87,14 @@ describe("ThemeProvider hydration", () => {
     await hydrateWithClassHistory();
     expect(document.documentElement.classList.contains("dark")).toBe(false);
   });
+
+  it("preserves LUNA CSS custom properties across light and dark class toggles", async () => {
+    document.documentElement.style.setProperty("--luna-light-aqua", "#A7EBF2");
+    document.documentElement.style.setProperty("--luna-midnight", "#011C40");
+    localStorage.setItem("briefready:theme", "dark");
+    await hydrateWithClassHistory();
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(document.documentElement.style.getPropertyValue("--luna-light-aqua")).toBe("#A7EBF2");
+    expect(document.documentElement.style.getPropertyValue("--luna-midnight")).toBe("#011C40");
+  });
 });

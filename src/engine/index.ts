@@ -11,4 +11,6 @@ export * from "./rank";
 export * from "./clientQuestions";
 export * from "./checklist";
 export * from "./exports";
+export { exportView } from "./exports/document";
 export * from "./reducer";
+export * from "./workflow";

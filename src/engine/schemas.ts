@@ -30,23 +30,25 @@ export const KindSchema = z.enum([
   "success",
 ]);
 
+export const POINT_TEXT_MAX = 1000;
+
 export const EvidenceSchema = z.object({
   source: z.enum(["request", "answer", "client"]),
-  quote: z.string(),
-  questionId: z.string().optional(),
+  quote: z.string().max(POINT_TEXT_MAX),
+  questionId: z.string().max(64).optional(),
 });
 
 export const PointSchema = z.object({
-  id: z.string(),
-  text: z.string(),
+  id: z.string().max(64),
+  text: z.string().max(POINT_TEXT_MAX),
   kind: KindSchema,
   mode: ModeSchema,
   priority: PrioritySchema,
   status: StatusSchema,
   owner: z.enum(["me", "client"]),
   evidence: EvidenceSchema.nullable(),
-  vagueWords: z.array(z.string()),
-  blocks: z.array(z.string()),
+  vagueWords: z.array(z.string().max(64)).max(30),
+  blocks: z.array(z.string().max(64)).max(50),
   editedByUser: z.boolean(),
 });
 
@@ -59,14 +61,14 @@ export const QuestionTypeSchema = z.enum([
 ]);
 
 export const QuestionSchema = z.object({
-  id: z.string(),
-  pointId: z.string(),
+  id: z.string().max(64),
+  pointId: z.string().max(64),
   type: QuestionTypeSchema,
-  text: z.string(),
-  why: z.string(),
-  quickReplies: z.array(z.string()),
+  text: z.string().max(500),
+  why: z.string().max(500),
+  quickReplies: z.array(z.string().max(200)).max(6),
   askedTo: z.enum(["me", "client"]),
-  answer: z.string().optional(),
+  answer: z.string().max(2000).optional(),
   answeredAt: z.string().optional(),
 });
 
@@ -87,14 +89,16 @@ export const TaskSchema = z.object({
 });
 
 export const IntakeSchema = z.object({
-  who: z.string(),
-  action: z.string(),
-  byWhen: z.string(),
+  who: z.string().max(300),
+  action: z.string().max(500),
+  byWhen: z.string().max(300),
 });
 
 export const ReadbackSchema = z.object({
   status: z.enum(["draft", "sent", "approved"]),
-  corrections: z.array(z.object({ pointId: z.string(), text: z.string() })),
+  corrections: z
+    .array(z.object({ pointId: z.string().max(64), text: z.string().max(1000) }))
+    .max(100),
 });
 
 // Structural validation only. Check references and receipts against the parsed brief.
@@ -102,11 +106,11 @@ export const BriefSchema = z.object({
   version: z.literal(1),
   request: z.string().max(8000),
   intake: IntakeSchema,
-  points: z.array(PointSchema),
-  questions: z.array(QuestionSchema),
+  points: z.array(PointSchema).max(100),
+  questions: z.array(QuestionSchema).max(200),
   clientQuestions: z.array(z.string()).max(7),
-  team: z.array(TeamMemberSchema),
-  tasks: z.array(TaskSchema),
+  team: z.array(TeamMemberSchema).max(50),
+  tasks: z.array(TaskSchema).max(100),
   clarity: z.number().finite().min(0).max(1),
   readback: ReadbackSchema,
   createdAt: z.string(),

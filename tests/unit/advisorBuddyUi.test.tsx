@@ -99,7 +99,9 @@ describe("AdvisorBuddy UI & AppShell integration", () => {
     expect(link.getAttribute("href")?.startsWith("/")).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(screen.queryByRole("link", { name: /hand-off/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+    expect(document.querySelector("[data-advisor-buddy]")).not.toBeNull();
     unmount();
 
     // Fresh storage + fresh mount for Snooze 1h and Mute buddy.
@@ -114,7 +116,9 @@ describe("AdvisorBuddy UI & AppShell integration", () => {
         </BriefProvider>
       );
       fireEvent.click(screen.getByRole("button", { name: label }));
-      expect(screen.queryByRole("complementary")).toBeNull();
+      expect(screen.queryByRole("button", { name: label })).toBeNull();
+      expect(screen.queryByRole("link", { name: /hand-off/i })).toBeNull();
+      expect(document.querySelector("[data-advisor-buddy]")).not.toBeNull();
       view.unmount();
     }
   });
@@ -150,20 +154,21 @@ describe("AdvisorBuddy UI & AppShell integration", () => {
       </BriefProvider>
     );
 
-    expect(screen.queryByRole("complementary")).not.toBeNull();
+    expect(screen.queryByRole("link", { name: /hand-off/i })).not.toBeNull();
     const input = screen.getByLabelText("draft");
     fireEvent.keyDown(input, { key: "a" });
-    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(screen.queryByRole("link", { name: /hand-off/i })).toBeNull();
+    expect(document.querySelector("[data-advisor-buddy]")).not.toBeNull();
 
     act(() => {
       vi.advanceTimersByTime(2_100);
     });
-    expect(screen.queryByRole("complementary")).not.toBeNull();
+    expect(screen.queryByRole("link", { name: /hand-off/i })).not.toBeNull();
   });
 
   it("mounts Buddy only on allowlisted routes in AppShell", () => {
     const brief = makeReadyBrief();
-    for (const allowed of ["/dashboard", "/intake", "/review", "/interview"]) {
+    for (const allowed of ["/dashboard", "/intake", "/review", "/interview", "/readback", "/team"]) {
       mockPathname = allowed;
       const { unmount } = render(
         <ThemeProvider>
@@ -178,7 +183,7 @@ describe("AdvisorBuddy UI & AppShell integration", () => {
       unmount();
     }
 
-    for (const disallowed of ["/", "/signin", "/dev/gallery", "/readback", "/team"]) {
+    for (const disallowed of ["/", "/signin", "/signin/consent", "/dev/gallery", "/unknown"]) {
       mockPathname = disallowed;
       const { unmount } = render(
         <ThemeProvider>
@@ -189,7 +194,7 @@ describe("AdvisorBuddy UI & AppShell integration", () => {
           </BriefProvider>
         </ThemeProvider>
       );
-      expect(buddy()).toBeNull();
+      expect(document.querySelector("[data-advisor-buddy]")).toBeNull();
       unmount();
     }
   });
@@ -218,5 +223,31 @@ describe("AdvisorBuddy UI & AppShell integration", () => {
     expect(
       screen.getByRole("link", { name: /^\d*\s*hand-off$/i }).getAttribute("aria-current")
     ).toBe("step");
+  });
+
+  it("supports Arrow-key move, Reset position clamping, and mute -> unmute recovery", () => {
+    mockPathname = "/interview";
+    const brief = makeReadyBrief();
+    render(
+      <ThemeProvider>
+        <BriefProvider initialBrief={brief}>
+          <AdvisorBuddy pathname="/interview" />
+        </BriefProvider>
+      </ThemeProvider>
+    );
+
+    const aside = screen.getByRole("complementary", { name: /advisor buddy/i });
+    fireEvent.keyDown(aside, { key: "ArrowRight" });
+    expect(screen.getByRole("button", { name: /reset position/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /reset position/i }));
+    expect(screen.queryByRole("button", { name: /reset position/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /mute buddy/i }));
+    const unmuteBtn = screen.getByRole("button", { name: /unmute buddy/i });
+    expect(unmuteBtn).toBeTruthy();
+
+    fireEvent.click(unmuteBtn);
+    expect(screen.getByRole("button", { name: /mute buddy/i })).toBeTruthy();
   });
 });

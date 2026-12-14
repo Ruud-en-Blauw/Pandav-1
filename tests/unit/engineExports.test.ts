@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Brief, Point } from "@/engine/types";
 import {
-  briefToJson, briefToMarkdown, clientQuestionsToText, contextToMarkdown,
+  briefToJson, briefToMarkdown, buildSelfContainedHtml, clientQuestionsToText, contextToMarkdown,
   planPromptToMarkdown, preparePlanPrompt, promptDecision,
 } from "@/engine/exports";
 import bakery from "../../fixtures/mockBriefs/bakery.json";
@@ -149,5 +149,34 @@ describe("brief exports", () => {
       "1. Who supplies photos?", "2. Who writes copy?", "3. Launch in Q1?", "4. Fourth?",
       "5. Fifth?", "6. Sixth?", "7. Seventh?",
     ].join("\n"));
+  });
+});
+
+describe("buildSelfContainedHtml", () => {
+  it("renders neutral title 'Project Read-back' when who is blank", () => {
+    const html = buildSelfContainedHtml("   ", [], []);
+    expect(html).toContain("<title>Project Read-back</title>");
+    expect(html).toContain("<h1>Project Read-back</h1>");
+  });
+
+  it("HTML-escapes <script> in who and point fields and redacts secrets", () => {
+    const html = buildSelfContainedHtml(
+      "<script>alert(1)</script>",
+      [
+        {
+          ...point("P1", "Use <img onerror=alert(1)> and sk-secretkey12345678"),
+          evidence: {
+            source: "request",
+            quote: "Quote with 'single' & \"double\" <script>",
+          },
+        },
+      ],
+      [{ pointId: "P1", text: "Fix <script>xss</script>" }]
+    );
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).toContain("&#39;single&#39;");
+    expect(html).not.toContain("sk-secretkey12345678");
+    expect(html).toContain("default-src 'none'");
   });
 });

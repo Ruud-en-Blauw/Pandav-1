@@ -16,18 +16,86 @@ export function apiError(
   return NextResponse.json({ error: { code, message } }, { status });
 }
 
+const MAX_JSON_BODY_BYTES = 65_536;
+
+export async function readJsonWithCap(
+  req: Request,
+  maxBytes = MAX_JSON_BODY_BYTES
+): Promise<{ ok: true; data: unknown } | { ok: false; response: NextResponse }> {
+  const contentType = req.headers.get("content-type")?.toLowerCase() ?? "";
+  if (!contentType.startsWith("application/json")) {
+    return {
+      ok: false,
+      response: apiError("BAD_INPUT", "Content-Type must be application/json", 400),
+    };
+  }
+
+  if (req.body === null) {
+    return {
+      ok: false,
+      response: apiError("BAD_INPUT", "Invalid JSON body", 400),
+    };
+  }
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        return {
+          ok: false,
+          response: apiError("BAD_INPUT", "Request body exceeds size limit", 413),
+        };
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (totalBytes === 0) {
+    return {
+      ok: false,
+      response: apiError("BAD_INPUT", "Invalid JSON body", 400),
+    };
+  }
+
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    const text = new TextDecoder().decode(combined);
+    return { ok: true, data: JSON.parse(text) };
+  } catch {
+    return {
+      ok: false,
+      response: apiError("BAD_INPUT", "Invalid JSON body", 400),
+    };
+  }
+}
+
 export async function parseAndRunAiRoute<TReq, TRes>(
   req: Request,
   reqSchema: z.ZodType<TReq>,
   resSchema: z.ZodType<TRes>,
   handler: (input: TReq) => Promise<TRes>
 ): Promise<NextResponse> {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return apiError("BAD_INPUT", "Invalid JSON body", 400);
+  const readResult = await readJsonWithCap(req, MAX_JSON_BODY_BYTES);
+  if (!readResult.ok) {
+    return readResult.response;
   }
+  const body = readResult.data;
 
   const parsed = reqSchema.safeParse(body);
   if (!parsed.success) {

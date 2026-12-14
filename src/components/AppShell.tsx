@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, LayoutGrid, MoreHorizontal, Trash2 } from "lucide-react";
-import { shouldStopInterview } from "@/engine";
+import { deriveWorkflowState } from "@/engine";
 import { useActiveBriefTitle, useBrief, useBriefs } from "@/engine/store/BriefProvider";
 import { useAuth } from "@/lib/auth";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -76,7 +76,7 @@ function getServerHash() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { brief, clearEverything } = useBrief();
+  const { brief, clearEverything, saveStatus } = useBrief();
   const activeTitle = useActiveBriefTitle();
   const pathname = usePathname();
   const router = useRouter();
@@ -118,19 +118,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return !(path === "/interview" && hash === "#handoff");
   };
 
-  // Explicit state-derived step completion instead of naive index ordering.
-  const stepDoneByHref: Record<string, boolean> = {
-    "/intake": brief.request.trim().length > 0 && brief.points.length > 0,
-    "/review":
-      brief.points.length > 0 &&
-      brief.points.some(
-        (p) => p.status === "confirmed" || p.editedByUser || p.mode !== "unset"
-      ),
-    "/interview": shouldStopInterview(brief) || brief.readback.status === "approved",
-    "/interview#handoff": brief.readback.status === "approved",
-    "/readback": brief.readback.status === "approved",
-    "/team": brief.tasks.length > 0,
-  };
+  const stepDoneByHref = deriveWorkflowState(brief).completed;
 
   const activeIndex = SEGMENTS.findIndex((segment) => isActive(segment.href));
 
@@ -210,11 +198,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 {projectName}
               </span>
-              <div className="ml-auto min-w-0 shrink-0 sm:ml-0">
+              <div className="ml-auto min-w-0 shrink sm:ml-0">
                 <ClarityBar compact value={brief.clarity} />
               </div>
             </>
           )}
+          <span
+            role="status"
+            aria-live="polite"
+            className="shrink-0 rounded-full border border-border/70 bg-background/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground max-sm:sr-only"
+          >
+            {saveStatus}
+          </span>
           <div className="hidden items-center gap-2.5 sm:flex">
             <ThemeToggle />
             {accountControls}
@@ -272,6 +267,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   ) : null}
                   <Link
                     href={segment.href}
+                    aria-label={segment.label}
                     aria-current={active ? "step" : undefined}
                     className={`group inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-2.5 pr-3.5 font-sans text-sm transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       active
