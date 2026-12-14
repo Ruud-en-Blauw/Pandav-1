@@ -168,7 +168,7 @@ describe("AdvisorBuddy UI & AppShell integration", () => {
 
   it("mounts Buddy only on allowlisted routes in AppShell", () => {
     const brief = makeReadyBrief();
-    for (const allowed of ["/dashboard", "/intake", "/review", "/interview"]) {
+    for (const allowed of ["/dashboard", "/intake", "/review", "/interview", "/readback", "/team"]) {
       mockPathname = allowed;
       const { unmount } = render(
         <ThemeProvider>
@@ -183,7 +183,7 @@ describe("AdvisorBuddy UI & AppShell integration", () => {
       unmount();
     }
 
-    for (const disallowed of ["/", "/signin", "/dev/gallery", "/readback", "/team"]) {
+    for (const disallowed of ["/", "/signin", "/signin/consent", "/dev/gallery", "/unknown"]) {
       mockPathname = disallowed;
       const { unmount } = render(
         <ThemeProvider>

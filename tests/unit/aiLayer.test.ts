@@ -65,6 +65,21 @@ describe("POST /api/extract", () => {
     expect(err.error.code).toBe("BAD_INPUT");
   });
 
+  it("extracts an 8000-char unpunctuated request with every quote <= 1000 chars", async () => {
+    const res = await extractPOST(
+      post("http://localhost/api/extract", { request: "a".repeat(8000) })
+    );
+    expect(res.status).toBe(200);
+    const json = ExtractResponseSchema.parse(await res.json());
+    expect(json.points.length).toBeGreaterThan(0);
+    for (const pt of json.points) {
+      expect(pt.text.length).toBeLessThanOrEqual(1000);
+      if (pt.evidence) {
+        expect(pt.evidence.quote.length).toBeLessThanOrEqual(1000);
+      }
+    }
+  });
+
   it("treats all 10 injection requests as data without fabricating confirmed quotes", async () => {
     for (const inj of injections) {
       const res = await extractPOST(

@@ -43,12 +43,11 @@ test.describe("BriefReady hardening & break-test suite", () => {
     ).toBeVisible();
 
     const downloadPromise = page.waitForEvent("download");
-    const downloadBtn = page.getByRole("button", { name: /Download/i }).first();
-    if (await downloadBtn.isVisible()) {
-      await downloadBtn.click();
-      const download = await downloadPromise;
-      expect(download.suggestedFilename()).toMatch(/\.html$/);
-    }
+    const downloadBtn = page.getByRole("button", { name: /Export HTML/i });
+    await expect(downloadBtn).toBeVisible();
+    await downloadBtn.click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/\.html$/);
   });
 
   test("handles QuotaExceededError with Storage full and Retry", async ({ page }) => {
@@ -66,7 +65,7 @@ test.describe("BriefReady hardening & break-test suite", () => {
 
     await page.goto("/intake");
     await page.getByRole("button", { name: /Use the sample request/i }).click();
-    await expect(page.getByText(/Storage full/i)).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: /storage is full/i })).toBeVisible();
 
     const retryBtn = page.getByRole("button", { name: /Retry/i });
     await expect(retryBtn).toBeVisible();
@@ -93,6 +92,7 @@ test.describe("BriefReady hardening & break-test suite", () => {
 
   test("detects cross-tab Conflict and allows Reload or Keep local", async ({ page }) => {
     await page.goto("/intake");
+    await expect(page.getByRole("heading", { name: /Intake/i })).toBeVisible();
     await page.evaluate(() => {
       const other = JSON.stringify({
         version: 2,
@@ -135,17 +135,47 @@ test.describe("BriefReady hardening & break-test suite", () => {
     page,
   }) => {
     await page.goto("/intake");
-    const buddy = page.getByRole("button", { name: /Advisor|Buddy/i }).first();
+    await page.getByRole("button", { name: /Use the sample request/i }).click();
+    await expect(page).toHaveURL(/\/review/);
+
+    const buddy = page.getByRole("complementary", { name: /Advisor Buddy/i });
     await expect(buddy).toBeVisible();
     await buddy.focus();
     await page.keyboard.press("ArrowLeft");
+    await expect(page.getByRole("button", { name: /Reset position/i })).toBeVisible();
 
-    const muteBtn = page.getByRole("button", { name: /Mute/i });
-    if (await muteBtn.isVisible()) {
-      await muteBtn.click();
-      await expect(
-        page.getByRole("button", { name: /Unmute buddy|Wake buddy/i }),
-      ).toBeVisible();
-    }
+    const muteBtn = page.getByRole("button", { name: /Mute buddy/i });
+    await expect(muteBtn).toBeVisible();
+    await muteBtn.click();
+    const unmuteBtn = page.getByRole("button", { name: /Unmute buddy/i });
+    await expect(unmuteBtn).toBeVisible();
+    await unmuteBtn.click();
+    await expect(muteBtn).toBeVisible();
+  });
+
+  test("AdvisorBuddy dragged into the bottom-right corner stays mounted and inside the viewport", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/intake");
+    await page.getByRole("button", { name: /Use the sample request/i }).click();
+    await expect(page).toHaveURL(/\/review/);
+
+    const buddy = page.locator("[data-advisor-buddy]").first();
+    const start = await buddy.boundingBox();
+    expect(start).not.toBeNull();
+    await page.mouse.move(start!.x + 20, start!.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(1270, 715, { steps: 8 });
+    await page.mouse.up();
+
+    await expect(buddy).toBeVisible();
+    const box = await buddy.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(1280 + 1);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(720 + 1);
+    expect(errors).toEqual([]);
   });
 });

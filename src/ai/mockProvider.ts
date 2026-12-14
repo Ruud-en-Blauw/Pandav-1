@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import bakeryFixture from "../../fixtures/mockBriefs/bakery.json";
 import type { Brief, Point, Task } from "@/engine/types";
+import { POINT_TEXT_MAX } from "@/engine/schemas";
 import type { AiProvider, CompleteOptions } from "./provider";
 import {
   type ExtractRequest,
@@ -90,6 +91,16 @@ function guessKind(sentence: string): Point["kind"] {
   return "feature";
 }
 
+function truncateAtWordBoundary(value: string, max: number): string {
+  if (value.length <= max) return value;
+  const ellipsis = "…";
+  const limit = max - ellipsis.length;
+  const slice = value.slice(0, limit);
+  const lastSpace = slice.lastIndexOf(" ");
+  const cut = lastSpace > 0 ? slice.slice(0, lastSpace) : slice;
+  return `${cut}${ellipsis}`;
+}
+
 function fallbackExtract(request: string): ExtractResponse {
   const sentences = request
     .split(/(?<=[.!?])\s+|\n+/)
@@ -103,15 +114,16 @@ function fallbackExtract(request: string): ExtractResponse {
     for (const w of foundVague) allVague.add(w);
 
     const isUnclear = foundVague.length > 0;
+    const cappedText = truncateAtWordBoundary(sentence, POINT_TEXT_MAX);
     return {
       id: `P${idx + 1}`,
-      text: sentence,
+      text: cappedText,
       kind: guessKind(sentence),
       mode: "unset",
       priority: idx < 2 ? "must" : "should",
       status: isUnclear ? "unclear" : "confirmed",
       owner: "me",
-      evidence: isUnclear ? null : { source: "request", quote: sentence },
+      evidence: isUnclear ? null : { source: "request", quote: cappedText },
       vagueWords: foundVague,
       blocks: [],
       editedByUser: false,

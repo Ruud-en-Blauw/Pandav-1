@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -80,13 +80,34 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
     if (typeof window === "undefined" || !position) return;
     const onResize = () => {
       const clamped = clampCurrent(position);
-      if (clamped.x !== position.x || clamped.y !== position.y) {
+      // setPosition rounds to whole pixels; compare rounded values so a
+      // sub-pixel clamp result cannot trigger an endless update loop.
+      if (Math.round(clamped.x) !== position.x || Math.round(clamped.y) !== position.y) {
         setPosition(clamped);
       }
     };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, [position, clampCurrent, setPosition]);
+
+  // Re-clamp when the buddy expands/collapses between pill and tip card or changes size.
+  useLayoutEffect(() => {
+    if (typeof window === "undefined" || !position) return;
+    const reclamp = () => {
+      const clamped = clampCurrent(position);
+      // setPosition rounds to whole pixels; compare rounded values so a
+      // sub-pixel clamp result cannot trigger an endless update loop.
+      if (Math.round(clamped.x) !== position.x || Math.round(clamped.y) !== position.y) {
+        setPosition(clamped);
+      }
+    };
+    reclamp();
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(reclamp);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [tip, muted, snoozed, position, clampCurrent, setPosition]);
 
   if (!hydrated || !BUDDY_ALLOWED_ROUTES.includes(resolvedPathname as BuddyRoute)) {
     return null;
@@ -199,8 +220,8 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
       onMouseLeave={() => setIsHovered(false)}
       className={
         showTipCard
-          ? "glass-thick fixed bottom-20 right-4 z-30 w-[calc(100vw-2rem)] max-w-88 cursor-grab touch-none rounded-2xl p-4 text-card-foreground transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing motion-reduce:transition-none sm:bottom-4"
-          : "glass-thick fixed bottom-20 right-4 z-30 flex cursor-grab touch-none items-center gap-2 rounded-full px-3 py-1.5 text-card-foreground transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing motion-reduce:transition-none sm:bottom-4"
+          ? "glass-thick fixed bottom-20 right-4 z-30 w-[calc(100vw-2rem)] max-w-88 cursor-grab touch-none select-none rounded-2xl ![background:color-mix(in_oklab,var(--card)_98%,transparent)] p-4 text-card-foreground transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing motion-reduce:transition-none sm:bottom-4"
+          : "glass-thick fixed bottom-20 right-4 z-30 flex cursor-grab touch-none select-none items-center gap-2 rounded-full px-3 py-1.5 text-card-foreground transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing motion-reduce:transition-none sm:bottom-4"
       }
     >
       {showTipCard && tip ? (

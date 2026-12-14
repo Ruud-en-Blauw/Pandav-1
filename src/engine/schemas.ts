@@ -30,15 +30,17 @@ export const KindSchema = z.enum([
   "success",
 ]);
 
+export const POINT_TEXT_MAX = 1000;
+
 export const EvidenceSchema = z.object({
   source: z.enum(["request", "answer", "client"]),
-  quote: z.string().max(1000),
+  quote: z.string().max(POINT_TEXT_MAX),
   questionId: z.string().max(64).optional(),
 });
 
 export const PointSchema = z.object({
   id: z.string().max(64),
-  text: z.string().max(1000),
+  text: z.string().max(POINT_TEXT_MAX),
   kind: KindSchema,
   mode: ModeSchema,
   priority: PrioritySchema,

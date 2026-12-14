@@ -198,7 +198,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 {projectName}
               </span>
-              <div className="ml-auto min-w-0 shrink-0 sm:ml-0">
+              <div className="ml-auto min-w-0 shrink sm:ml-0">
                 <ClarityBar compact value={brief.clarity} />
               </div>
             </>
@@ -206,7 +206,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span
             role="status"
             aria-live="polite"
-            className="shrink-0 rounded-full border border-border/70 bg-background/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+            className="shrink-0 rounded-full border border-border/70 bg-background/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground max-sm:sr-only"
           >
             {saveStatus}
           </span>
