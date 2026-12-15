@@ -55,7 +55,7 @@ test.describe("BriefReady hardening & break-test suite", () => {
       const origSetItem = Storage.prototype.setItem;
       let shouldThrow = true;
       Storage.prototype.setItem = function (key: string, value: string) {
-        if (shouldThrow && key === "briefready:v2") {
+        if (shouldThrow && key === "briefready:v3") {
           shouldThrow = false;
           throw new DOMException("Quota exceeded", "QuotaExceededError");
         }

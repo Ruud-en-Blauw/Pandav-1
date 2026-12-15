@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import bakery from "../../fixtures/mockBriefs/bakery.json";
 import {
   BriefProvider,
@@ -38,7 +38,10 @@ async function mount() {
 }
 
 beforeEach(() => window.localStorage.clear());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("deriveTitle", () => {
   it("uses the business name, else Untitled brief", () => {
@@ -134,6 +137,11 @@ describe("collection actions", () => {
   });
 
   it("useBrief dispatch updates only the active brief and its updatedAt", async () => {
+    // Only Date is faked so waitFor and the save timer stay real. Without a
+    // fixed clock, create and edit can share one millisecond and the
+    // newest-first order depends on a timestamp tie.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
     const { result } = await mount();
     let a = "";
     let b = "";
@@ -142,6 +150,7 @@ describe("collection actions", () => {
       b = result.current.multi.createBrief(bakeryBrief);
     });
     act(() => result.current.multi.openBrief(a));
+    vi.setSystemTime(new Date("2026-01-01T00:00:05.000Z"));
     const pointId = bakeryBrief.points[0].id;
     act(() => result.current.single.dispatch({ type: "EDIT_POINT", pointId, text: "Edited text" }));
     expect(result.current.single.brief.points[0].text).toBe("Edited text");

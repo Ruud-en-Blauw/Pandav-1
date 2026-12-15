@@ -198,7 +198,7 @@ export function HandoffPanel() {
         )}
 
         <Tabs value={activeTab} onValueChange={(value) => setActiveTab(String(value))}>
-          <TabsList className="h-auto flex-wrap justify-start">
+          <TabsList className="h-auto flex-wrap justify-start group-data-horizontal/tabs:h-auto">
             {exportsList.map((item) => (
               <TabsTrigger key={item.id} value={item.id} className="h-11 flex-none">
                 <span>{item.label}</span>

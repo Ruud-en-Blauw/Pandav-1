@@ -40,7 +40,15 @@ BriefReady is a web app where a builder pastes one client request and gets an ev
 | Improvement 2: client read-back with Lock/Flex | | |
 | Improvement 3: team split + agent hand-off files | | |
 | Advisor Buddy (rules-only in-app companion) | Optional AI phrasing | |
-| **Round 2 pitch only (WIP placeholders):** Scope Creep Check, Client Live Link, Voice & Chat Intake | Real implementation of the three features | |
+| **Round 2 pitch only (WIP placeholders):** Scope Creep Check, Client Live Link, Voice & Chat Intake | Real implementation of the three features (deferred, see below) | |
+| | **Delivered in Round 3:** Chat Buddy (`/api/buddy-chat`), real token estimator + compact hand-off, Team Timeline Scheduler (`PLAN.md`) | |
+
+**Round 3 deliverables** (contract-change, needs Hardhik + Raj sign-off)
+
+- **Chat Buddy.** `POST /api/buddy-chat` takes a projected brief (`BuddyProjectedBriefSchema`, which excludes `buddyChat`), the user message and a bounded history, and returns a reply with citations verified server-side and suggested actions that reference existing points only. The user edits and confirms every action. Chat history is stored in the brief (`buddyChat`).
+- **Real token estimator.** `src/engine/tokenEstimator.ts` with versioned pricing in `src/engine/tokenPricing.ts`; counts are an approximation, not a vendor tokenizer. Adds an approved-only compact hand-off (`COMPACT_HANDOFF.md`).
+- **Team Timeline Scheduler.** `src/engine/scheduler.ts` (pure) computes a week-by-week plan from persisted estimates, dependencies, member hours and days off; exported as `PLAN.md`.
+- **Deferred:** Scope Creep Check, Client Live Link and Voice & Chat Intake stay WIP stubs (`plannedFor: "Round 3"` routes below); they are not delivered in this round and keep returning HTTP 501.
 
 **WIP rule:** the three placeholders are visible as under-construction UI, their stub routes return 501 (§7), they make no AI calls, and no request text is stored or logged.
 
@@ -48,7 +56,7 @@ BriefReady is a web app where a builder pastes one client request and gets an ev
 
 - **Demo sign-in.** Simulated sign-in, `sessionStorage` only (`src/lib/demoAuth.ts`, key `briefready:demo-identity`). No accounts, no network, no cookies. Decided: Hardhik, 2026-12-11; Raj to confirm in this PR.
 - **Auth adapter (`src/lib/auth`).** Off by default. The Auth.js adapter is active only when `NEXT_PUBLIC_AUTH_MODE=authjs`; any other value is the simulated demo. Turning it on adds real accounts and cookies, so it needs a change to rule §2.6 approved first. See `docs/auth.md`. Decided: Hardhik, 2026-12-11; Raj to confirm in this PR.
-- **Multiple briefs in this browser.** Stored in `localStorage` key `briefready:v2`, migrated from `briefready:v1` (store in `src/engine/store`). No server storage and no logging. Decided: Hardhik, 2026-12-11; Raj to confirm in this PR.
+- **Multiple briefs in this browser.** Stored in `localStorage` key `briefready:v3` (store in `src/engine/store`); `Brief` is schema version 2 (adds `buddyChat`, per-task `estimateHours`/`dependsOn`, plan start date). Older keys `briefready:v1` and `briefready:v2` are migrated forward and left in place. No server storage and no logging. Decided: Hardhik, 2026-12-11; Raj to confirm in this PR.
 - **Theme.** "LUNA" palette (`#A7EBF2`, `#54ACBF`, `#26658C`, `#023859`, `#011C40`) with light and dark themes; choice stored in `localStorage` key `briefready:theme`. Tokens in §10. Decided: CEO / Hardhik, 2026-12-14; Raj to confirm in this PR.
 
 ## 4. Tech stack
@@ -201,6 +209,7 @@ type ApiError = { error: { code: "BAD_INPUT" | "RATE_LIMITED" | "AI_TIMEOUT" | "
 | `/api/question` | `{ point: Point, context: { request: string, answered: Question[] } }` | `{ text, why, quickReplies (2–4), type }` | AI never chooses which point; code does. |
 | `/api/followup` | `{ question: Question, answer: string }` | `{ followUp: null \| { text, why, quickReplies } }` | Max 1 per answer, depth ≤ 2 (enforced by engine). |
 | `/api/team-split` | `{ points: Point[] (confirmed only), team: TeamMember[] }` | `{ tasks: Task[] }` | Engine re-checks: every task has ≥ 1 valid pointId; hours not exceeded; tasks on unclear points ⇒ `onHold`. |
+| `/api/buddy-chat` | `{ brief: BuddyProjectedBrief, message: string (≤ 1000), history[] (≤ 20) }` | `{ reply, citations[], suggestedActions[], rejectedCitations }` | Round 3. Citations verified by engine; actions only for existing pointIds. |
 | `/api/health` | — (GET) | `{ ok: true, version }` | Used by monitoring. |
 | `/api/scope-check` | — | `{ wip: true, feature, message, plannedFor: "Round 3" }` | **WIP stub, HTTP 501.** Round 2 placeholder. |
 | `/api/client-link` | — | same shape | **WIP stub, HTTP 501.** |

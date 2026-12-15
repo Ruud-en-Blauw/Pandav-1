@@ -237,7 +237,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav aria-label="Workflow" className="mx-auto max-w-[1440px] px-4 pt-3">
           <ol
             ref={stepsRef}
-            className="flex snap-x items-center overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="relative flex snap-x items-center overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {SEGMENTS.map((segment, index) => {
               const active = index === activeIndex;
