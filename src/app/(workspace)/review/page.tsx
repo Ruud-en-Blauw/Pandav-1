@@ -109,7 +109,7 @@ export default function ReviewPage() {
         title="Review"
         description="Inspect extracted points against the verbatim request, edit details, and set Lock/Flex before the interview."
         action={
-          <GlassButton variant="primary" href="/interview">
+          <GlassButton variant="glass" href="/interview">
             Start the interview
           </GlassButton>
         }
@@ -156,7 +156,7 @@ export default function ReviewPage() {
                 <ToggleGroupItem
                   key={f}
                   value={f}
-                  className="min-h-11 rounded-full border border-border px-4 font-sans text-sm transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none aria-pressed:bg-primary aria-pressed:text-primary-foreground data-[pressed]:bg-primary data-[pressed]:text-primary-foreground"
+                  className="min-h-11 rounded-full border border-border px-4 font-sans text-sm transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none active:scale-[0.97] motion-reduce:active:scale-100 aria-pressed:border-primary/50 aria-pressed:bg-primary/15 aria-pressed:text-foreground data-[pressed]:border-primary/50 data-[pressed]:bg-primary/15 data-[pressed]:text-foreground"
                 >
                   {f === "all" ? "All" : STATUS_LABEL[f]} ({countFor(f)})
                 </ToggleGroupItem>
@@ -363,7 +363,7 @@ function PointRow({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary" size="sm">
+            <Button type="submit" variant="secondary" size="sm">
               <Check aria-hidden="true" className="size-4" />
               Save
             </Button>

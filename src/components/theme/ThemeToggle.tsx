@@ -25,7 +25,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       title={NEXT_LABEL[theme]}
       onClick={() => setTheme(NEXT[theme])}
       className={cn(
-        "glass relative inline-flex size-11 shrink-0 items-center justify-center rounded-full text-foreground outline-none transition-colors hover:bg-card/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none",
+        "glass relative inline-flex size-11 shrink-0 items-center justify-center rounded-full text-foreground outline-none transition-[color,background-color,transform] hover:bg-card/90 active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none",
         className,
       )}
     >

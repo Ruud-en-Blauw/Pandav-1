@@ -6,8 +6,8 @@ export async function POST() {
     {
       wip: true,
       feature: "scope-check",
-      message: "Scope creep check is planned for Round 3.",
-      plannedFor: "Round 3",
+      message: "Scope creep check is planned for a later release.",
+      plannedFor: "Later",
     },
     { status: 501 },
   );

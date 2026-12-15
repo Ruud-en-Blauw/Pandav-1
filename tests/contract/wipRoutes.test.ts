@@ -17,7 +17,7 @@ describe("Round 2 WIP stub routes", () => {
       wip: true,
       feature: name,
       message: expect.any(String),
-      plannedFor: "Round 3",
+      plannedFor: "Later",
     });
   });
 });

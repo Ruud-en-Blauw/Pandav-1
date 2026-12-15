@@ -154,7 +154,7 @@ export default function ReadbackPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="primary" onClick={handleExportHtml}>
+          <Button type="button" variant="outline" onClick={handleExportHtml}>
             <Download aria-hidden="true" className="size-4" />
             Export HTML
           </Button>
@@ -187,9 +187,9 @@ export default function ReadbackPage() {
               const payload = (await res.json().catch(() => null)) as {
                 message?: string;
               } | null;
-              show(payload?.message ?? "Client live link is planned for Round 3.");
+              show(payload?.message ?? "Client live link is planned for a later release.");
             } catch {
-              show("Client live link is planned for Round 3.");
+              show("Client live link is planned for a later release.");
             }
           }}
         />
@@ -313,9 +313,15 @@ function ReadbackLine({
   const isMissing = point.status === "missing";
   const quote = !isMissing ? point.evidence?.quote ?? "" : "";
 
+  const [fixError, setFixError] = useState("");
+
   const submitFix = (event: FormEvent) => {
     event.preventDefault();
-    if (!draftFix.trim()) return;
+    if (!draftFix.trim()) {
+      setFixError(`Describe what should change for ${point.id}, or cancel.`);
+      return;
+    }
+    setFixError("");
     onSaveFix(draftFix.trim());
   };
 
@@ -343,7 +349,7 @@ function ReadbackLine({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
-            variant={checked ? "primary" : "outline"}
+            variant={checked ? "secondary" : "outline"}
             size="sm"
             aria-pressed={checked}
             onClick={onLooksRight}
@@ -389,11 +395,21 @@ function ReadbackLine({
             id={`fix-${point.id}`}
             maxLength={1000}
             value={draftFix}
-            onChange={(e) => setDraftFix(e.target.value)}
+            onChange={(e) => {
+              setDraftFix(e.target.value);
+              if (fixError) setFixError("");
+            }}
+            aria-invalid={fixError ? true : undefined}
+            aria-describedby={fixError ? `fix-${point.id}-error` : undefined}
             placeholder="Describe what needs correcting..."
           />
+          {fixError ? (
+            <p id={`fix-${point.id}-error`} role="alert" className="font-sans text-sm text-destructive">
+              {fixError}
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary" size="sm">
+            <Button type="submit" variant="secondary" size="sm">
               Save fix
             </Button>
             <Button type="button" variant="ghost" size="sm" onClick={onCancelFix}>

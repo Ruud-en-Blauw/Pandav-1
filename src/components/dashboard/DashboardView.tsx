@@ -131,7 +131,7 @@ export function DashboardView() {
               Try demo brief
             </GlassButton>
           ) : null}
-          <GlassButton variant="primary" onClick={startNew}>
+          <GlassButton variant={briefs.length > 0 ? "primary" : "glass"} onClick={startNew}>
             <Plus aria-hidden="true" className="size-4" />
             New brief
           </GlassButton>
@@ -196,7 +196,7 @@ export function DashboardView() {
               <select
                 value={sort}
                 onChange={(event) => setSort(event.target.value as SortKey)}
-                className="min-h-11 rounded-full border border-input bg-card/85 px-4 font-sans text-sm text-foreground backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-11 min-h-11 rounded-full border border-input bg-card/85 px-4 font-sans text-sm text-foreground backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="updated">Last edited</option>
                 <option value="clarity">Clarity</option>
@@ -276,10 +276,10 @@ export function DashboardView() {
         </DialogContent>
       </Dialog>
 
-      <section id="coming-round-3" aria-labelledby="coming-round-3-heading" className="mt-10 space-y-4">
+      <section id="planned-features" aria-labelledby="planned-features-heading" className="mt-10 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="coming-round-3-heading" className="font-sub text-xl font-bold text-foreground">
-            Coming in Round 3
+          <h2 id="planned-features-heading" className="font-sub text-xl font-bold text-foreground">
+            Coming soon
           </h2>
           <Badge variant="outline" className="text-xs">
             Planned roadmap

@@ -6,8 +6,8 @@ export async function POST() {
     {
       wip: true,
       feature: "client-link",
-      message: "Client live link is planned for Round 3.",
-      plannedFor: "Round 3",
+      message: "Client live link is planned for a later release.",
+      plannedFor: "Later",
     },
     { status: 501 },
   );

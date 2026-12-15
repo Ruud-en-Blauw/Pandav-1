@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { Loader2 } from "lucide-react";
 import { Backdrop, GlassButton, GlassPanel } from "@/components/glass";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,15 +30,33 @@ export default function SignInPage() {
   const oauthProviders = providers.filter((p) => p.id !== "email") as { id: Exclude<AuthProviderId, "email">; label: string }[];
   const hasEmail = providers.some((p) => p.id === "email");
 
-  function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
+  const [emailStatus, setEmailStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [emailError, setEmailError] = useState("");
+
+  async function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (emailStatus === "sending") return;
+    const email = String(new FormData(event.currentTarget).get("email") ?? "").trim();
+    if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
+      setEmailStatus("error");
+      setEmailError(email ? "Enter a valid email address, like you@freelance.dev." : "Enter your email address to continue.");
+      document.getElementById("signin-email")?.focus();
+      return;
+    }
     if (isDemo) {
       // The typed address is deliberately not read, stored or sent in demo mode.
       router.push("/signin/consent?p=email");
       return;
     }
-    const email = String(new FormData(event.currentTarget).get("email") ?? "");
-    void signIn("email", { email, callbackUrl: "/intake" });
+    setEmailStatus("sending");
+    setEmailError("");
+    try {
+      await signIn("email", { email, callbackUrl: "/intake" });
+      setEmailStatus("sent");
+    } catch {
+      setEmailStatus("error");
+      setEmailError("We could not send the link. Check the address and try again.");
+    }
   }
 
   return (
@@ -95,7 +114,7 @@ export default function SignInPage() {
                   <Separator className="flex-1 bg-foreground/20" />
                 </div>
 
-                <form className="flex flex-col gap-3" onSubmit={handleEmailSubmit}>
+                <form className="flex flex-col gap-3" onSubmit={handleEmailSubmit} noValidate>
                   <div className="flex flex-col gap-2">
                     <Label htmlFor="signin-email" className="font-sub text-sm font-medium text-foreground">
                       Email
@@ -107,11 +126,36 @@ export default function SignInPage() {
                       required
                       autoComplete="email"
                       placeholder="you@freelance.dev"
+                      aria-invalid={emailStatus === "error" ? true : undefined}
+                      aria-describedby={emailStatus === "error" ? "signin-email-error" : undefined}
+                      onChange={() => emailStatus === "error" && setEmailStatus("idle")}
                     />
+                    {emailStatus === "error" ? (
+                      <p id="signin-email-error" role="alert" className="font-sans text-sm text-destructive">
+                        {emailError}
+                      </p>
+                    ) : null}
                   </div>
-                  <GlassButton type="submit" variant="primary" className="w-full">
-                    {isDemo ? "Send magic link (demo)" : "Send magic link"}
+                  <GlassButton
+                    type="submit"
+                    variant="primary"
+                    className="w-full"
+                    disabled={emailStatus === "sending"}
+                  >
+                    {emailStatus === "sending" ? (
+                      <>
+                        <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+                        Sending...
+                      </>
+                    ) : isDemo ? (
+                      "Send magic link (demo)"
+                    ) : (
+                      "Send magic link"
+                    )}
                   </GlassButton>
+                  <p role="status" aria-live="polite" className="font-sans text-sm text-muted-foreground empty:hidden">
+                    {emailStatus === "sent" ? "Check your inbox for the sign-in link." : ""}
+                  </p>
                 </form>
               </>
             ) : null}

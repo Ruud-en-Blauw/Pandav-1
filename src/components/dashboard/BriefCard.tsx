@@ -38,9 +38,20 @@ export function BriefCard({
   const due = deadlineLine(brief);
   const [menuOpen, setMenuOpen] = useState(false);
   const [flipUp, setFlipUp] = useState(false);
+  // Keep the menu mounted for the 150ms exit animation.
+  const [menuMounted, setMenuMounted] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuListRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (menuOpen) {
+      setMenuMounted(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setMenuMounted(false), 150);
+    return () => window.clearTimeout(timer);
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -98,7 +109,7 @@ export function BriefCard({
   };
 
   const item =
-    "flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left font-sans text-sm text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left font-sans text-sm text-foreground transition-transform hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] active:bg-secondary motion-reduce:active:scale-100";
 
   return (
     <li
@@ -113,7 +124,7 @@ export function BriefCard({
                 type="button"
                 title={entry.title}
                 onClick={() => onOpen(entry.id)}
-                className="min-h-11 max-w-full truncate rounded-md text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-11 max-w-full truncate rounded-md text-left outline-none active:opacity-80 after:absolute after:inset-0 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {entry.title}
               </button>
@@ -140,13 +151,15 @@ export function BriefCard({
             >
               <MoreHorizontal aria-hidden="true" className="size-5" />
             </button>
-            {menuOpen ? (
+            {menuMounted || menuOpen ? (
               <div
                 ref={menuListRef}
+                data-state={menuOpen ? "open" : "closed"}
+                inert={!menuOpen}
                 role="menu"
                 aria-label={`${entry.title} actions`}
                 onKeyDown={onMenuKeyDown}
-                className={`glass-thick absolute right-0 z-20 w-44 rounded-2xl p-1.5 ${
+                className={`glass-thick absolute right-0 z-20 w-44 rounded-2xl p-1.5 duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 ${
                   flipUp ? "bottom-12" : "top-12"
                 }`}
               >

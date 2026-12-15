@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import dynamic from "next/dynamic";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, Copy, Download } from "lucide-react";
 import {
@@ -24,7 +25,13 @@ import {
 } from "@/components/ui/tabs";
 import { UnderConstruction } from "@/components/wip/UnderConstruction";
 import { useToast } from "@/components/ui/Toast";
-import { TokenEstimator } from "./TokenEstimator";
+import { exportView } from "@/engine/exports/document";
+
+// Only rendered inside the expanded Plan prompt tab.
+const TokenEstimator = dynamic(
+  () => import("./TokenEstimator").then((m) => m.TokenEstimator),
+  { loading: () => <span className="inline-block h-11 w-36" aria-hidden="true" /> }
+);
 
 type ExportSpec = {
   id: string;
@@ -56,8 +63,13 @@ export function HandoffPanel() {
   const [scopeCheckOpen, setScopeCheckOpen] = useState(false);
   const [scopeCheckMessage, setScopeCheckMessage] = useState<string | null>(null);
 
+  const { workflow, prompt, exportsList } = useMemo(() => {
   const workflow = deriveWorkflowState(brief);
   const prompt = preparePlanPrompt(brief);
+  const view = exportView(brief);
+  const planPromptReason = view.approved
+    ? "Set Lock or Flex on at least one confirmed point in Review, then approve the brief again in Read-back. Editing a brief after approval un-approves it."
+    : "Approve the current brief in Read-back first. Editing the brief after approval removes the approval, and every point you want in the plan needs Lock or Flex.";
   const schedule = scheduleTeamPlan(brief);
   const noTasks = brief.tasks.length === 0;
   const planBlocked = noTasks ||
@@ -84,6 +96,7 @@ export function HandoffPanel() {
       mimeType: "text/markdown;charset=utf-8",
       content: prompt.content,
       blocked: !prompt.allowed,
+      blockedReason: prompt.allowed ? undefined : planPromptReason,
     },
     {
       id: "client-questions-txt",
@@ -111,6 +124,8 @@ export function HandoffPanel() {
       content: briefToJson(brief),
     },
   ];
+  return { workflow, prompt, exportsList };
+  }, [brief]);
 
   const handleCopy = async (item: ExportSpec) => {
     try {
@@ -180,7 +195,7 @@ export function HandoffPanel() {
               Scope Creep Check
             </GlassButton>
             <GlassButton
-              variant="glass"
+              variant={workflow.nextStep.href === "/interview#handoff" ? "primary" : "glass"}
               onClick={handleDownloadAll}
             >
               Download shareable files

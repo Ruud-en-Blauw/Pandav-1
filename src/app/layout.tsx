@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 // Bundle the fonts at install time so production builds never fetch Google Fonts.
 import "@fontsource-variable/cormorant-garamond";
-import "@fontsource/pinyon-script";
+// Variable fonts are already single files with font-display: swap; Pinyon is limited to latin 400.
+import "@fontsource/pinyon-script/latin-400.css";
 import "@fontsource-variable/montserrat";
 import "@fontsource-variable/source-sans-3";
 import "@fontsource-variable/jetbrains-mono";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Plus, Split, Trash2, UserPlus } from "lucide-react";
+import { Loader2, Plus, Split, Trash2, UserPlus } from "lucide-react";
 import { useBrief, useBriefs } from "@/engine/store/BriefProvider";
 import { checkCapacity, planningPoints, validateTasks } from "@/engine/tasks";
 import { scheduleTeamPlan, type TeamSchedule } from "@/engine/scheduler";
@@ -237,8 +237,13 @@ function TeamPlanner() {
             variant="primary"
             disabled={splitting || confirmedPoints.length === 0 || brief.team.length === 0}
             onClick={requestSplit}
+            className="min-w-[11.5rem]"
           >
-            <Split aria-hidden="true" className="size-4" />
+            {splitting ? (
+              <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
+            ) : (
+              <Split aria-hidden="true" className="size-4" />
+            )}
             {splitting ? "Splitting work..." : "Split work"}
           </Button>
           {splitDisabledReason ? (
@@ -252,7 +257,7 @@ function TeamPlanner() {
           title="No confirmed points to split yet"
           description="Confirm requirements in Review or Interview before splitting work."
           action={
-            <GlassButton variant="primary" href="/review">
+            <GlassButton variant="glass" href="/review">
               Go to Review
             </GlassButton>
           }

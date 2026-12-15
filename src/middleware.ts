@@ -110,6 +110,8 @@ async function checkRateLimit(
           ["INCR", key],
           ["EXPIRE", key, "120", "NX"],
         ]),
+        // Never let a slow Upstash stall every /api request.
+        signal: AbortSignal.timeout(500),
       });
 
       if (res.ok) {

@@ -87,9 +87,9 @@ export function ModeSegmentedControl({
             aria-pressed={active}
             onClick={() => onChange(mode)}
             className={cn(
-              "inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 font-sans text-xs font-medium transition-colors duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50",
+              "inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 font-sans text-xs font-medium transition-colors duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50",
               active
-                ? "bg-primary text-primary-foreground shadow-xs"
+                ? "bg-primary/15 text-foreground ring-1 ring-primary/50"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >

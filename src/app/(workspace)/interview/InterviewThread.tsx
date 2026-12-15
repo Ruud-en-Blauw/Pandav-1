@@ -471,7 +471,7 @@ export function InterviewThread({
           )}
 
           <div className="flex flex-wrap gap-3">
-            <GlassButton variant="primary" href="/interview#handoff">
+            <GlassButton variant="glass" href="/interview#handoff">
               Hand-off
             </GlassButton>
             <GlassButton variant="glass" href="/readback">
@@ -716,7 +716,7 @@ export function InterviewThread({
                             aria-label={`Client reply to ${q.text}`}
                             className="flex-1"
                           />
-                          <Button type="submit" variant="primary">Record client reply</Button>
+                          <Button type="submit" variant="secondary">Record client reply</Button>
                         </div>
                       </form>
                     )}

@@ -6,8 +6,8 @@ export async function POST() {
     {
       wip: true,
       feature: "intake-import",
-      message: "Voice & chat intake import is planned for Round 3.",
-      plannedFor: "Round 3",
+      message: "Voice & chat intake import is planned for a later release.",
+      plannedFor: "Later",
     },
     { status: 501 },
   );

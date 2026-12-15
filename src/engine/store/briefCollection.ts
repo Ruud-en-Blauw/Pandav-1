@@ -265,7 +265,7 @@ export function loadCollection(storage: Storage): LoadResult {
 }
 
 export type SaveResult =
-  | { ok: true }
+  | { ok: true; serialized: string }
   | { ok: false; reason: "conflict" | "quota" | "unavailable" };
 
 function isQuotaError(err: unknown): boolean {
@@ -298,8 +298,9 @@ export function saveCollectionDetailed(
         }
       }
     }
-    storage.setItem(STORAGE_KEY_V3, JSON.stringify(collection));
-    return { ok: true };
+    const serialized = JSON.stringify(collection);
+    storage.setItem(STORAGE_KEY_V3, serialized);
+    return { ok: true, serialized };
   } catch (err) {
     return { ok: false, reason: isQuotaError(err) ? "quota" : "unavailable" };
   }

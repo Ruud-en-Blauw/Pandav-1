@@ -370,10 +370,10 @@ export default function IntakePage() {
                     message?: string;
                   } | null;
                   show(
-                    payload?.message ?? "Voice & chat intake import is planned for Round 3."
+                    payload?.message ?? "Voice & chat intake import is planned for a later release."
                   );
                 } catch {
-                  show("Voice & chat intake import is planned for Round 3.");
+                  show("Voice & chat intake import is planned for a later release.");
                 }
               }}
             />
@@ -525,7 +525,7 @@ export default function IntakePage() {
               ))}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" variant="primary" size="sm">
+              <Button type="submit" variant="secondary" size="sm">
                 Save details
               </Button>
               <Button

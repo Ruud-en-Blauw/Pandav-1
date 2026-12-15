@@ -17,6 +17,9 @@ import {
 } from "@/engine";
 import { BriefProvider, SAMPLE_BRIEF } from "@/engine/store/BriefProvider";
 
+// next/dynamic targets must be loaded before first render (see tests/setup/nextDynamic.tsx).
+await import("@/app/(workspace)/interview/TokenEstimator");
+
 const approved: Brief = {
   ...SAMPLE_BRIEF,
   points: SAMPLE_BRIEF.points.map((point) => {

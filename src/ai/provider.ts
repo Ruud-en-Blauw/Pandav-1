@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { z } from "zod";
 import {
   EXTRACTION_TEMPERATURE,
@@ -61,6 +62,9 @@ export interface AiProvider {
   buddyChat(input: BuddyChatRequest): Promise<BuddyChatModelResponse>;
 }
 
+/** Request-scoped abort signal so an aborted request cancels the upstream fetch. */
+export const aiSignalStore = new AsyncLocalStorage<AbortSignal>();
+
 export class AiTimeoutError extends Error {
   constructor(message = "AI request timed out") {
     super(message);
@@ -119,6 +123,12 @@ async function callUpstreamJson(params: {
 }): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), params.timeoutMs);
+  const requestSignal = aiSignalStore.getStore();
+  const onRequestAbort = () => controller.abort();
+  if (requestSignal) {
+    if (requestSignal.aborted) controller.abort();
+    else requestSignal.addEventListener("abort", onRequestAbort, { once: true });
+  }
 
   try {
     let url: string;
@@ -225,6 +235,7 @@ async function callUpstreamJson(params: {
     throw err;
   } finally {
     clearTimeout(timer);
+    requestSignal?.removeEventListener("abort", onRequestAbort);
   }
 }
 

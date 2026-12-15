@@ -4,16 +4,22 @@ import {
   AiInvalidError,
   AiTimeoutError,
   AiTransientError,
+  aiSignalStore,
   getDefaultTimeoutMs,
 } from "./provider";
 import type { ApiErrorCode } from "./schemas";
+
+const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 export function apiError(
   code: ApiErrorCode,
   message: string,
   status: number
 ): NextResponse {
-  return NextResponse.json({ error: { code, message } }, { status });
+  return NextResponse.json(
+    { error: { code, message } },
+    { status, headers: NO_STORE }
+  );
 }
 
 const MAX_JSON_BODY_BYTES = 65_536;
@@ -104,12 +110,20 @@ export async function parseAndRunAiRoute<TReq, TRes>(
 
   const timeoutMs = getDefaultTimeoutMs();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Aborts the upstream AI fetch on client disconnect or timeout.
+  const upstream = new AbortController();
+  const onClientAbort = () => upstream.abort();
+  if (req.signal?.aborted) upstream.abort();
+  else req.signal?.addEventListener("abort", onClientAbort, { once: true });
 
   try {
     const rawResult = await Promise.race([
-      handler(parsed.data),
+      aiSignalStore.run(upstream.signal, () => handler(parsed.data)),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new AiTimeoutError()), timeoutMs);
+        timer = setTimeout(() => {
+          upstream.abort();
+          reject(new AiTimeoutError());
+        }, timeoutMs);
       }),
     ]);
 
@@ -118,7 +132,7 @@ export async function parseAndRunAiRoute<TReq, TRes>(
       return apiError("AI_INVALID", "Invalid AI response", 502);
     }
 
-    return NextResponse.json(validated.data);
+    return NextResponse.json(validated.data, { headers: NO_STORE });
   } catch (err) {
     if (err instanceof AiTimeoutError) {
       return apiError("AI_TIMEOUT", "AI request timed out", 504);
@@ -136,5 +150,6 @@ export async function parseAndRunAiRoute<TReq, TRes>(
     return apiError("INTERNAL", "Internal server error", 500);
   } finally {
     if (timer) clearTimeout(timer);
+    req.signal?.removeEventListener("abort", onClientAbort);
   }
 }

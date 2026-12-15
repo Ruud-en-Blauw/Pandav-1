@@ -1,10 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { BuddyChatPanel } from "./BuddyChatPanel";
+const BuddyChatPanel = dynamic(
+  () => import("./BuddyChatPanel").then((m) => m.BuddyChatPanel),
+  { ssr: false }
+);
 import { BuddyMascot, type BuddyMascotState } from "./BuddyMascot";
 import { BUDDY_ALLOWED_ROUTES, type BuddyRoute } from "./rules";
 import type { BuddyPosition } from "./storage";
@@ -243,8 +247,8 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
       onMouseLeave={() => setIsHovered(false)}
       className={
         showTipCard
-          ? "glass-thick fixed bottom-20 right-4 z-30 w-[calc(100vw-2rem)] max-w-88 cursor-grab touch-none select-none rounded-2xl ![background:color-mix(in_oklab,var(--card)_98%,transparent)] p-4 text-card-foreground transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing motion-reduce:transition-none sm:bottom-4"
-          : "glass-thick fixed bottom-20 right-4 z-30 flex cursor-grab touch-none select-none items-center gap-2 rounded-full px-3 py-1.5 text-card-foreground transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing motion-reduce:transition-none sm:bottom-4"
+          ? "glass-thick fixed bottom-20 right-4 z-30 max-h-[40dvh] w-[calc(100vw-2rem)] max-w-88 cursor-grab overflow-y-auto touch-none select-none rounded-2xl ![background:color-mix(in_oklab,var(--card)_98%,transparent)] p-4 text-card-foreground transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing motion-reduce:transition-none sm:bottom-4"
+          : "glass-thick fixed bottom-20 right-4 z-30 flex min-h-11 cursor-grab touch-none select-none items-center gap-2 rounded-full px-3 py-1.5 text-card-foreground transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing motion-reduce:transition-none sm:bottom-4"
       }
     >
       {showTipCard && tip ? (

@@ -8,6 +8,8 @@ import {
 import type { Point, Task, TeamMember } from "@/engine/types";
 
 export const dynamic = "force-dynamic";
+// Above the 30 s AI timeout so clients get the JSON AI_TIMEOUT error, not a platform 504.
+export const maxDuration = 45;
 
 // The request contains a subset. The engine rechecks the full graph on receipt.
 function checkReturnedLinks(

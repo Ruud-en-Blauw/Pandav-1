@@ -146,7 +146,7 @@ export function BriefProvider({
         expected, removeV1: false,
       });
       if (res.ok) {
-        snapshot.current = { v3: JSON.stringify(latest), v2: expected.v2, v1: expected.v1 };
+        snapshot.current = { v3: res.serialized, v2: expected.v2, v1: expected.v1 };
         needsMigrationFlushRef.current = false;
         lastSaved.current = latest;
         setSaveStatus("Saved");
@@ -203,7 +203,7 @@ export function BriefProvider({
       const res = saveCollectionDetailed(window.localStorage, latest, { force: true });
       if (res.ok) {
         snapshot.current = {
-          v3: JSON.stringify(latest),
+          v3: res.serialized,
           v2: snapshot.current?.v2 ?? null,
           v1: snapshot.current?.v1 ?? null,
         };
@@ -423,16 +423,16 @@ export function BriefProvider({
             {(saveStatus === "Storage full" || saveStatus === "Conflict" || active || recovery !== undefined) && (
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 {saveStatus === "Storage full" && (
-                  <button type="button" className="min-h-11 underline" onClick={retrySave}>
+                  <button type="button" className="min-h-11 rounded-md px-1 underline transition-transform hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:active:scale-100" onClick={retrySave}>
                     Retry
                   </button>
                 )}
                 {saveStatus === "Conflict" && (
                   <>
-                    <button type="button" className="min-h-11 underline" onClick={reloadFromStorage}>
+                    <button type="button" className="min-h-11 rounded-md px-1 underline transition-transform hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:active:scale-100" onClick={reloadFromStorage}>
                       Reload
                     </button>
-                    <button type="button" className="min-h-11 underline" onClick={forceSaveLocal}>
+                    <button type="button" className="min-h-11 rounded-md px-1 underline transition-transform hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:active:scale-100" onClick={forceSaveLocal}>
                       Keep local
                     </button>
                   </>
@@ -441,13 +441,13 @@ export function BriefProvider({
                   <span>Backups can contain private information.</span>
                 )}
                 {active && (
-                  <button type="button" className="min-h-11 underline"
+                  <button type="button" className="min-h-11 rounded-md px-1 underline transition-transform hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:active:scale-100"
                     onClick={() => downloadBackup("brief.json", JSON.stringify(brief))}>
                     Download current brief
                   </button>
                 )}
                 {recovery !== undefined && (
-                  <button type="button" className="min-h-11 underline"
+                  <button type="button" className="min-h-11 rounded-md px-1 underline transition-transform hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:active:scale-100"
                     onClick={() => downloadBackup("briefready-recovery.json", recovery)}>
                     Download original saved data
                   </button>

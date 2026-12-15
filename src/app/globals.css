@@ -35,8 +35,8 @@
   --color-status-missing: var(--status-missing);
   --color-brand-amber: var(--luna-aqua);
   --color-elevated: var(--elevated);
-  --font-display: 'Capri', 'Cormorant Garamond Variable', serif;
-  --font-accent: 'Red Velvet', 'Pinyon Script', cursive;
+  --font-display: 'Cormorant Garamond Variable', serif;
+  --font-accent: 'Pinyon Script', cursive;
   --font-sub: 'Montserrat Variable', 'Montserrat', sans-serif;
   --font-sans: 'Source Sans 3 Variable', 'Source Sans 3', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;

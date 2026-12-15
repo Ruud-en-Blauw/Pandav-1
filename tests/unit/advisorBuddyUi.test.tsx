@@ -9,6 +9,10 @@ import { AppShell } from "@/components/AppShell";
 import { projectBriefForBuddy } from "@/components/buddy/projectBrief";
 import { useBriefs } from "@/engine/store/BriefProvider";
 
+// next/dynamic targets must be loaded before first render (see tests/setup/nextDynamic.tsx).
+await import("@/components/buddy/BuddyChatPanel");
+await import("@/components/buddy/AdvisorBuddy");
+
 let mockPathname = "/interview";
 
 vi.mock("next/navigation", () => ({

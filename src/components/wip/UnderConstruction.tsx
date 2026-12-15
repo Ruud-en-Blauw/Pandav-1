@@ -33,7 +33,7 @@ const FEATURE_DEFAULTS: Record<
 };
 
 /**
- * Intentional construction-site card for Round 3 pitch-only features.
+ * Intentional construction-site card for planned-only features.
  * Uses CSS hazard tokens only, writes "Under construction" as text, and
  * gates stripe animation behind `prefers-reduced-motion`.
  */
@@ -68,7 +68,7 @@ export function UnderConstruction({
 
   return (
     <section
-      aria-label={`${heading} — Under construction, coming in Round 3`}
+      aria-label={`${heading} — Under construction, coming soon`}
       className="relative overflow-hidden rounded-xl border-2 border-[var(--hazard-border)] bg-[var(--hazard-bg)] text-foreground"
     >
       <div
@@ -98,7 +98,7 @@ export function UnderConstruction({
             variant="outline"
             className="border-[var(--hazard-border)] bg-card px-3 py-1 font-sans text-xs font-semibold text-foreground"
           >
-            Coming in Round 3
+            Coming soon
           </Badge>
         </div>
 

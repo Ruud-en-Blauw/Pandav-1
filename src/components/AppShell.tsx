@@ -2,26 +2,24 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, LayoutGrid, MoreHorizontal, Trash2 } from "lucide-react";
 import { deriveWorkflowState } from "@/engine";
 import { useActiveBriefTitle, useBrief, useBriefs } from "@/engine/store/BriefProvider";
 import { useAuth } from "@/lib/auth";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { AdvisorBuddy } from "@/components/buddy/AdvisorBuddy";
+// Fixed-position overlay: loading it lazily causes no layout shift.
+const AdvisorBuddy = dynamic(
+  () => import("@/components/buddy/AdvisorBuddy").then((m) => m.AdvisorBuddy),
+  { ssr: false }
+);
 import { BUDDY_ALLOWED_ROUTES, type BuddyRoute } from "@/components/buddy/rules";
 import { ClarityBar } from "@/components/feedback/ClarityBar";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+// Dialog code loads on first open only.
+const AppShellDialogs = dynamic(() => import("./AppShellDialogs"), { ssr: false });
 
 type Segment = { label: string; href: string; numbered: boolean };
 
@@ -84,13 +82,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { session, status: authStatus, signOut } = useAuth();
   const identity = session?.user ?? null;
   const [clearOpen, setClearOpen] = useState(false);
+  const [dialogsEverOpened, setDialogsEverOpened] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  if ((moreOpen || clearOpen) && !dialogsEverOpened) setDialogsEverOpened(true);
 
   const hash = useSyncExternalStore(
     subscribeHash,
     () => window.location.hash,
     getServerHash
   );
+
+  const stepDoneByHref = useMemo(() => deriveWorkflowState(brief).completed, [brief]);
 
   const stepsRef = useRef<HTMLOListElement>(null);
   useEffect(() => {
@@ -118,7 +120,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     return !(path === "/interview" && hash === "#handoff");
   };
 
-  const stepDoneByHref = deriveWorkflowState(brief).completed;
 
   const activeIndex = SEGMENTS.findIndex((segment) => isActive(segment.href));
 
@@ -172,7 +173,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <header className="glass sticky top-0 z-40 border-x-0 border-t-0">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-3 sm:gap-3 sm:px-4">
+        <div className="mx-auto flex min-h-14 max-w-[1440px] flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1 sm:flex-nowrap sm:gap-3 sm:px-4">
           <Link
             href="/dashboard"
             className="inline-flex min-h-11 shrink-0 items-center rounded-md font-display text-xl font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -198,7 +199,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 {projectName}
               </span>
-              <div className="ml-auto min-w-0 shrink sm:ml-0">
+              <div className="min-w-0 shrink sm:ml-0">
                 <ClarityBar compact value={brief.clarity} />
               </div>
             </>
@@ -219,7 +220,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             variant="square"
             aria-label="More"
             aria-haspopup="dialog"
-            className="shrink-0 sm:hidden"
+            className="ml-auto shrink-0 sm:hidden"
             onClick={() => setMoreOpen(true)}
           >
             <MoreHorizontal aria-hidden="true" />
@@ -302,70 +303,23 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
       <main
         id="main"
-        className={`mx-auto w-full max-w-[1440px] px-4 py-6 sm:py-8 ${showBuddy ? "pb-44 sm:pb-10" : ""}`}
+        className={`mx-auto w-full max-w-[1440px] px-4 py-6 sm:py-8 ${showBuddy ? "pb-[calc(40dvh+6rem)] sm:pb-[calc(40dvh+2rem)]" : ""}`}
       >
         {children}
       </main>
       {showBuddy ? <AdvisorBuddy /> : null}
 
-      <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
-        <DialogContent className="sm:hidden">
-          <DialogHeader>
-            <DialogTitle>More</DialogTitle>
-            <DialogDescription className="sr-only">
-              Theme, account and brief actions.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <span className="font-sans text-base text-foreground">Theme</span>
-              <ThemeToggle />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="font-sans text-base text-foreground">Account</span>
-              {accountControls}
-            </div>
-            {activeId ? (
-              <div className="flex items-center justify-between gap-3">
-                <span className="font-sans text-base text-foreground">Delete this brief</span>
-                <GlassButton
-                  variant="square"
-                  aria-label="Delete this brief"
-                  aria-haspopup="dialog"
-                  onClick={() => {
-                    setMoreOpen(false);
-                    setClearOpen(true);
-                  }}
-                >
-                  <Trash2 aria-hidden="true" />
-                </GlassButton>
-              </div>
-            ) : null}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={clearOpen} onOpenChange={setClearOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete this brief?</DialogTitle>
-            <DialogDescription>
-              This only removes this brief and its answers from this browser. Your other briefs are not affected. It cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setClearOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={onConfirmClear}
-            >
-              Delete brief
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {dialogsEverOpened ? (
+        <AppShellDialogs
+          moreOpen={moreOpen}
+          onMoreOpenChange={setMoreOpen}
+          clearOpen={clearOpen}
+          onClearOpenChange={setClearOpen}
+          onConfirmClear={onConfirmClear}
+          accountControls={accountControls}
+          canDelete={Boolean(activeId)}
+        />
+      ) : null}
     </div>
   );
 }

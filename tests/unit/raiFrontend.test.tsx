@@ -283,7 +283,7 @@ describe("UnderConstruction & WIP entry points", () => {
     );
 
     expect(screen.getAllByText("Under construction")).toHaveLength(3);
-    expect(screen.getAllByText("Coming in Round 3")).toHaveLength(3);
+    expect(screen.getAllByText("Coming soon")).toHaveLength(3);
     expect(
       screen.getByText(/scope-creep detector is still under construction/i)
     ).toBeTruthy();
@@ -307,7 +307,7 @@ describe("UnderConstruction & WIP entry points", () => {
       json: async () => ({
         wip: true,
         feature: "client-link",
-        message: "Client live link is planned for Round 3.",
+        message: "Client live link is planned for a later release.",
       }),
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -319,7 +319,7 @@ describe("UnderConstruction & WIP entry points", () => {
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith("/api/client-link", { method: "POST" })
     );
-    expect(await screen.findByText("Client live link is planned for Round 3.")).toBeTruthy();
+    expect(await screen.findByText("Client live link is planned for a later release.")).toBeTruthy();
   });
 
   it("renders Voice note or chat export tab on Intake", async () => {
