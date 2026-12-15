@@ -10,7 +10,7 @@ import {
   deriveWorkflowState,
   preparePlanPrompt,
 } from "@/engine";
-import { SAMPLE_BRIEF, useBrief } from "@/engine/store/BriefProvider";
+import { useBrief } from "@/engine/store/BriefProvider";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { Card } from "@/components/ui/card";
 import {
@@ -54,9 +54,6 @@ export function HandoffPanel() {
 
   const workflow = deriveWorkflowState(brief);
   const prompt = preparePlanPrompt(brief);
-  const isBakeryDraft = !prompt.allowed && brief.request === SAMPLE_BRIEF.request &&
-    brief.questions.length === 0 && brief.readback.corrections.length === 0 &&
-    JSON.stringify(brief.points) === JSON.stringify(SAMPLE_BRIEF.points);
   const exportsList: ExportSpec[] = [
     {
       id: "brief-md",
@@ -220,8 +217,11 @@ export function HandoffPanel() {
                       {copied ? "Copied" : "Copy"}
                     </GlassButton>
                     {isPlanPrompt && (
-                      <TokenEstimator activePrompt={prompt} isBakeryDraft={isBakeryDraft}
-                        onDownloadSample={(content) => handleDownload({ ...item, content })} />
+                      <TokenEstimator brief={brief} activePrompt={prompt}
+                        onDownloadCompact={(filename, content) => handleDownload({
+                          id: "compact-handoff", label: "Compact hand-off", filename,
+                          mimeType: "text/markdown;charset=utf-8", content,
+                        })} />
                     )}
                     <GlassButton
                       variant="square"
