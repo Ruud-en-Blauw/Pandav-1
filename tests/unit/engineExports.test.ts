@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Brief, Point } from "@/engine/types";
+import { migrateBrief } from "@/engine/validate";
 import {
   briefToJson, briefToMarkdown, buildSelfContainedHtml, clientQuestionsToText, contextToMarkdown,
   planPromptToMarkdown, preparePlanPrompt, promptDecision,
 } from "@/engine/exports";
 import bakery from "../../fixtures/mockBriefs/bakery.json";
+
+const bakeryV2 = migrateBrief(bakery)!;
 
 function point(id: string, text: string, changes: Partial<Point> = {}): Point {
   return {
@@ -16,7 +19,7 @@ function point(id: string, text: string, changes: Partial<Point> = {}): Point {
 
 function approved(...points: Point[]): Brief {
   return {
-    ...bakery as Brief, points,
+    ...bakeryV2, points,
     request: points.map(p => p.text).join(". ") + ". Private note: phone the owner.",
     readback: { status: "approved", corrections: [] },
   };
@@ -24,14 +27,14 @@ function approved(...points: Point[]): Brief {
 
 describe("brief exports", () => {
   it("renders the bakery fixture deterministically and recovers the original JSON", () => {
-    const brief = bakery as Brief;
+    const brief = bakeryV2;
     expect({
       brief: briefToMarkdown(brief),
       context: contextToMarkdown(brief),
       questions: clientQuestionsToText(brief),
       plan: preparePlanPrompt(brief),
     }).toMatchSnapshot();
-    expect(JSON.parse(briefToJson(brief))).toStrictEqual(bakery);
+    expect(migrateBrief(JSON.parse(briefToJson(brief)))).toStrictEqual(bakeryV2);
   });
 
   it("routes exclusions before commitments and leaves undecided points open", () => {

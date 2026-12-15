@@ -5,6 +5,11 @@ import {
   formatExtractionInput,
 } from "./prompts/extract";
 import {
+  BUDDY_CHAT_TEMPERATURE,
+  buddyChatSystemPrompt,
+  formatBuddyChatInput,
+} from "./prompts/buddyChat";
+import {
   FOLLOWUP_TEMPERATURE,
   followupSystemPrompt,
   formatFollowupInput,
@@ -20,6 +25,9 @@ import {
   teamSplitSystemPrompt,
 } from "./prompts/teamSplit";
 import {
+  type BuddyChatModelResponse,
+  BuddyChatModelResponseSchema,
+  type BuddyChatRequest,
   type ExtractRequest,
   type ExtractResponse,
   ExtractResponseSchema,
@@ -41,6 +49,7 @@ export interface CompleteOptions<T> {
   schema: z.ZodType<T>;
   temperature?: number;
   timeoutMs?: number;
+  maxTokens?: number;
 }
 
 export interface AiProvider {
@@ -49,6 +58,7 @@ export interface AiProvider {
   question(input: QuestionRequest): Promise<QuestionResponse>;
   followup(input: FollowupRequest): Promise<FollowupResponse>;
   teamSplit(input: TeamSplitRequest): Promise<TeamSplitResponse>;
+  buddyChat(input: BuddyChatRequest): Promise<BuddyChatModelResponse>;
 }
 
 export class AiTimeoutError extends Error {
@@ -105,6 +115,7 @@ async function callUpstreamJson(params: {
   user: string;
   temperature: number;
   timeoutMs: number;
+  maxTokens?: number;
 }): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), params.timeoutMs);
@@ -124,7 +135,7 @@ async function callUpstreamJson(params: {
       };
       body = {
         model: params.model,
-        max_tokens: 4096,
+        max_tokens: params.maxTokens ?? 4096,
         temperature: params.temperature,
         system: params.system,
         messages: [{ role: "user", content: params.user }],
@@ -140,6 +151,7 @@ async function callUpstreamJson(params: {
         contents: [{ role: "user", parts: [{ text: params.user }] }],
         generationConfig: {
           temperature: params.temperature,
+          ...(params.maxTokens ? { maxOutputTokens: params.maxTokens } : {}),
           responseMimeType: "application/json",
         },
       };
@@ -155,6 +167,7 @@ async function callUpstreamJson(params: {
       body = {
         model: params.model,
         temperature: params.temperature,
+        ...(params.maxTokens ? { max_tokens: params.maxTokens } : {}),
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: params.system },
@@ -293,6 +306,7 @@ function createFetchProvider(providerName: string): AiProvider {
             user: userPrompt,
             temperature: options.temperature ?? 0.2,
             timeoutMs,
+            maxTokens: options.maxTokens,
           }),
         options
       );
@@ -331,6 +345,16 @@ function createFetchProvider(providerName: string): AiProvider {
         user: formatTeamSplitInput(input),
         schema: TeamSplitResponseSchema,
         temperature: TEAM_SPLIT_TEMPERATURE,
+      });
+    },
+
+    buddyChat(input: BuddyChatRequest): Promise<BuddyChatModelResponse> {
+      return provider.complete({
+        system: buddyChatSystemPrompt,
+        user: formatBuddyChatInput(input),
+        schema: BuddyChatModelResponseSchema,
+        temperature: BUDDY_CHAT_TEMPERATURE,
+        maxTokens: 1024,
       });
     },
   };

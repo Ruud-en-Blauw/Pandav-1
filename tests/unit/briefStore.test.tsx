@@ -7,6 +7,8 @@ import {
   BriefProvider,
   useBrief,
   useBriefs,
+  SAMPLE_BRIEF,
+  STORAGE_KEY,
 } from "@/engine/store/BriefProvider";
 import {
   STORAGE_KEY_V1,
@@ -48,16 +50,17 @@ describe("deriveTitle", () => {
 });
 
 describe("migration and validation", () => {
-  it("migrates v1 to v2 once and removes v1", async () => {
+  it("migrates v1 to v3 once and keeps v1", async () => {
     window.localStorage.setItem(STORAGE_KEY_V1, JSON.stringify(bakeryBrief));
     const { result } = await mount();
     expect(result.current.multi.briefs).toHaveLength(1);
     expect(result.current.multi.briefs[0].title).toBe("Rosie's Bakery");
     expect(result.current.multi.activeId).toBe(result.current.multi.briefs[0].id);
     expect(result.current.single.brief.request).toBe(bakeryBrief.request);
-    await waitFor(() => expect(window.localStorage.getItem(STORAGE_KEY_V1)).toBeNull());
-    const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY_V2) ?? "{}");
-    expect(stored.version).toBe(2);
+    await waitFor(() => expect(window.localStorage.getItem("briefready:v3")).not.toBeNull());
+    expect(window.localStorage.getItem(STORAGE_KEY_V1)).not.toBeNull();
+    const stored = JSON.parse(window.localStorage.getItem("briefready:v3") ?? "{}");
+    expect(stored.version).toBe(3);
     expect(Object.keys(stored.briefs)).toHaveLength(1);
   });
 
@@ -169,7 +172,7 @@ describe("sortedBriefs", () => {
       state: bakeryBrief,
     });
     const list = sortedBriefs({
-      version: 2,
+      version: 3,
       activeId: null,
       briefs: {
         b: mk("b", "2026-01-01T10:00:00Z"),
@@ -179,5 +182,51 @@ describe("sortedBriefs", () => {
       },
     });
     expect(list.map((x) => x.id)).toEqual(["a", "b", "d", "c"]);
+  });
+});
+
+describe("v3 storage migration & rollback safety", () => {
+  it("migrates v1 and v2 collections to v3 without deleting v1/v2", () => {
+    const v1 = { ...SAMPLE_BRIEF, version: 1 };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(v1));
+    const loadedV1 = loadCollection(localStorage);
+    expect(loadedV1.migrated).toBe(true);
+    expect(loadedV1.collection?.version).toBe(3);
+    expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();
+  });
+
+  it("prefers newer v2 over stale v3 on rollback-then-redeploy", () => {
+    const olderV3 = {
+      version: 3,
+      activeId: "b1",
+      sourceV2Hash: "oldhash",
+      briefs: {
+        b1: {
+          id: "b1",
+          title: "Old",
+          createdAt: "2026-01-01T00:00:00Z",
+          updatedAt: "2026-01-01T00:00:00Z",
+          state: SAMPLE_BRIEF,
+        },
+      },
+    };
+    const newerV2 = {
+      version: 2,
+      activeId: "b1",
+      briefs: {
+        b1: {
+          id: "b1",
+          title: "Newer",
+          createdAt: "2026-01-01T00:00:00Z",
+          updatedAt: "2026-02-01T00:00:00Z",
+          state: SAMPLE_BRIEF,
+        },
+      },
+    };
+    localStorage.setItem("briefready:v3", JSON.stringify(olderV3));
+    localStorage.setItem("briefready:v2", JSON.stringify(newerV2));
+    const loaded = loadCollection(localStorage);
+    expect(loaded.migrated).toBe(true);
+    expect(loaded.collection?.briefs.b1.title).toBe("Newer");
   });
 });

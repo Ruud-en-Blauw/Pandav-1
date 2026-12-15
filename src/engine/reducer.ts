@@ -2,9 +2,9 @@ import { addMissingPoints } from "./checklist";
 import { findVagueWords } from "./lexicon";
 import { PointSchema, QuestionSchema } from "./schemas";
 import { validateTasks } from "./tasks";
-import type { Brief, Mode, Point, Question, Status, Task, TeamMember } from "./types";
+import type { Brief, BuddyMessage, Mode, Point, Question, Status, Task, TeamMember } from "./types";
 import { normalise, verifyPoints } from "./verify";
-import { followUpDepth, validateBrief } from "./validate";
+import { followUpDepth, migrateBrief, validateBrief } from "./validate";
 export { followUpDepth } from "./validate";
 
 export type Action = { base?: Brief } & (
@@ -35,6 +35,18 @@ export type Action = { base?: Brief } & (
   | { type: "SET_MODE"; pointId: string; mode: Mode }
   | { type: "UPDATE_INTAKE"; intake: Brief["intake"] }
   | { type: "READBACK_APPROVE"; base: Brief }
+  | { type: "APPEND_BUDDY_MESSAGE"; message: BuddyMessage }
+  | { type: "DISMISS_BUDDY_ACTION"; messageId: string; actionId: string }
+  | { type: "CLEAR_BUDDY_CHAT" }
+  | {
+      type: "CONFIRM_BUDDY_ACTION";
+      messageId: string;
+      actionId: string;
+      questionId?: string;
+      editedText?: string;
+    }
+  | { type: "UPDATE_TASK_PLAN"; taskId: string; estimateHours?: number; dependsOn?: string[] }
+  | { type: "SET_PLAN_START_DATE"; planStartDate?: string }
 );
 export type BriefAction = Action;
 
@@ -117,7 +129,8 @@ export function tryApplyAction(state: Brief, action: Action, now = state.updated
   switch (action.type) {
     case "RESET":
     case "LOAD": {
-      const brief = validateBrief(action.brief);
+      const migrated = migrateBrief(action.brief, { untrustedImport: true });
+      const brief = migrated ? validateBrief(migrated) : null;
       return brief ? { ok: true, brief } : fail("INVALID_BRIEF");
     }
     case "LOAD_EXTRACTION": {
@@ -255,6 +268,127 @@ export function tryApplyAction(state: Brief, action: Action, now = state.updated
         return unchanged;
       }
       next = { ...state, intake };
+      material = false;
+      break;
+    }
+    case "APPEND_BUDDY_MESSAGE": {
+      const buddyChat = [...state.buddyChat, action.message].slice(-100);
+      next = { ...state, buddyChat };
+      material = false;
+      break;
+    }
+    case "DISMISS_BUDDY_ACTION": {
+      const buddyChat = state.buddyChat.map((m) =>
+        m.id === action.messageId && m.suggestedActions
+          ? {
+              ...m,
+              suggestedActions: m.suggestedActions.map((a) =>
+                a.id === action.actionId && a.status === "pending"
+                  ? { ...a, status: "dismissed" as const }
+                  : a
+              ),
+            }
+          : m
+      );
+      next = { ...state, buddyChat };
+      material = false;
+      break;
+    }
+    case "CLEAR_BUDDY_CHAT": {
+      if (state.buddyChat.length === 0) return unchanged;
+      next = { ...state, buddyChat: [] };
+      material = false;
+      break;
+    }
+    case "CONFIRM_BUDDY_ACTION": {
+      const msg = state.buddyChat.find((m) => m.id === action.messageId);
+      const act = msg?.suggestedActions?.find((a) => a.id === action.actionId);
+      if (!act || act.status !== "pending") return fail("ACTION_NOT_PENDING");
+      if (!state.points.some((p) => p.id === act.pointId)) return fail("POINT_NOT_FOUND");
+      const text = (action.editedText ?? act.text).trim();
+      if (!text) return fail("EMPTY_TEXT");
+
+      let updated = state;
+      if (act.kind === "add_client_question") {
+        const openQ = state.questions.find((q) => q.pointId === act.pointId && q.answer === undefined);
+        if (openQ) {
+          updated = changedPoint(
+            {
+              ...state,
+              questions: state.questions.map((q) =>
+                q.id === openQ.id
+                  ? { ...q, askedTo: "client" as const, text: action.editedText !== undefined ? text : q.text }
+                  : q
+              ),
+            },
+            act.pointId,
+            (p) => ({ ...p, status: "on_hold", owner: "client" })
+          );
+        } else {
+          const openClientCount = state.questions.filter(
+            (q) => q.askedTo === "client" && q.answer === undefined
+          ).length;
+          if (openClientCount >= 7) return fail("CLIENT_QUESTIONS_FULL");
+          if (!action.questionId?.trim()) return fail("MISSING_QUESTION_ID");
+          const newQ: Question = {
+            id: action.questionId,
+            pointId: act.pointId,
+            type: "pin_down",
+            text,
+            why: act.label || "Requested via Advisor Buddy",
+            quickReplies: [],
+            askedTo: "client",
+          };
+          updated = changedPoint(
+            { ...state, questions: [...state.questions, newQ] },
+            act.pointId,
+            (p) => ({ ...p, status: "on_hold", owner: "client" })
+          );
+        }
+      } else {
+        const corrections = state.readback.corrections.filter((c) => c.pointId !== act.pointId);
+        corrections.push({ pointId: act.pointId, text });
+        updated = changedPoint(state, act.pointId, (p) => ({ ...p, evidence: null, status: "unclear" }));
+        updated = { ...updated, readback: { status: "draft", corrections } };
+      }
+
+      const buddyChat = updated.buddyChat.map((m) =>
+        m.id === action.messageId && m.suggestedActions
+          ? {
+              ...m,
+              suggestedActions: m.suggestedActions.map((a) =>
+                a.id === action.actionId ? { ...a, status: "confirmed" as const } : a
+              ),
+            }
+          : m
+      );
+      next = { ...updated, buddyChat };
+      break;
+    }
+    case "UPDATE_TASK_PLAN": {
+      const task = state.tasks.find((t) => t.id === action.taskId);
+      if (!task) return fail("TASK_NOT_FOUND");
+      const taskIds = new Set(state.tasks.map((t) => t.id));
+      if (action.dependsOn?.some((dep) => dep === action.taskId || !taskIds.has(dep))) {
+        return fail("INVALID_DEPENDENCY");
+      }
+      next = {
+        ...state,
+        tasks: state.tasks.map((t) =>
+          t.id === action.taskId
+            ? {
+                ...t,
+                ...(action.estimateHours !== undefined ? { estimateHours: action.estimateHours } : {}),
+                ...(action.dependsOn !== undefined ? { dependsOn: action.dependsOn } : {}),
+              }
+            : t
+        ),
+      };
+      material = false;
+      break;
+    }
+    case "SET_PLAN_START_DATE": {
+      next = { ...state, planStartDate: action.planStartDate };
       material = false;
       break;
     }

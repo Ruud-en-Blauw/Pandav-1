@@ -4,6 +4,9 @@ import type { Brief, Point, Task } from "@/engine/types";
 import { POINT_TEXT_MAX } from "@/engine/schemas";
 import type { AiProvider, CompleteOptions } from "./provider";
 import {
+  type BuddyChatModelResponse,
+  BuddyChatModelResponseSchema,
+  type BuddyChatRequest,
   type ExtractRequest,
   type ExtractResponse,
   ExtractResponseSchema,
@@ -292,4 +295,49 @@ export const mockProvider: AiProvider = {
     });
     return TeamSplitResponseSchema.parse({ tasks });
   },
+
+  async buddyChat(input: BuddyChatRequest): Promise<BuddyChatModelResponse> {
+    await maybeDelay();
+    return BuddyChatModelResponseSchema.parse(mockBuddyReply(input));
+  },
 };
+
+function mockBuddyReply(input: BuddyChatRequest): BuddyChatModelResponse {
+  const { brief, message } = input;
+  const request = brief.request;
+  const words = message
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length >= 4)
+    .sort((a, b) => b.length - a.length || a.localeCompare(b));
+  const lowerRequest = request.toLowerCase();
+  const hit = words.find((w) => lowerRequest.includes(w.toLowerCase()));
+  const point = brief.points[0];
+  if (!point || request.trim().length < 4) {
+    return {
+      reply: "I can't find anything in the brief to ground an answer on yet.",
+      citations: [],
+      suggestedActions: [],
+    };
+  }
+  let quote: string;
+  if (hit) {
+    const at = lowerRequest.indexOf(hit.toLowerCase());
+    quote = request.slice(at, at + hit.length);
+  } else {
+    quote = request.trim().slice(0, 80);
+  }
+  const quoted = point.text.slice(0, 120);
+  return {
+    reply: `The request says "${quote}". That relates to ${point.id}: ${quoted}`.slice(0, 2000),
+    citations: [{ pointId: point.id, quote }],
+    suggestedActions: [
+      {
+        id: `A-${hashRequest(`${point.id}|${message}`).slice(0, 8)}`,
+        kind: "add_client_question",
+        pointId: point.id,
+        label: "Ask the client",
+        text: `Can you confirm: ${quoted}`.slice(0, 500),
+      },
+    ],
+  };
+}

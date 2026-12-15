@@ -40,7 +40,7 @@ function sourceFor(
 
 // Keep the specified substring matcher. A clipped amount or date needs review,
 // even when the characters match. A later full occurrence can still support it.
-function hasSafeOccurrence(source: string, quote: string, exclusion: boolean): boolean {
+export function hasSafeOccurrence(source: string, quote: string, exclusion: boolean): boolean {
   const startsNumeric = /^\p{Nd}/u.test(quote);
   const endsNumeric = /\p{Nd}$/u.test(quote);
   for (let i = source.indexOf(quote); i !== -1; i = source.indexOf(quote, i + 1)) {
@@ -93,4 +93,20 @@ export function verifyPoints(points: Point[], request: string, questions: Questi
       status: point.status === "confirmed" && !verified ? "unclear" : point.status,
     };
   });
+}
+
+/** Verify a Buddy citation quote against the request or point-scoped question answers. */
+export function verifyBuddyCitation(
+  quote: string,
+  pointId: string,
+  brief: Pick<Brief, "request" | "points" | "questions">
+): boolean {
+  const needle = normalise(quote);
+  if (needle.length < 4 || !/[\p{L}\p{N}]/u.test(needle)) return false;
+  const point = brief.points.find((p) => p.id === pointId);
+  const exclusion = point?.kind === "out_of_scope";
+  if (hasSafeOccurrence(normalise(brief.request), needle, exclusion)) return true;
+  return brief.questions.some(
+    (q) => q.pointId === pointId && q.answer && hasSafeOccurrence(normalise(q.answer), needle, exclusion)
+  );
 }

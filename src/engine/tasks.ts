@@ -64,10 +64,12 @@ export function validateTasks(proposals: Task[], points: Point[], team: TeamMemb
   const unassigned: string[] = [];
   const counts = new Map<string, number>();
   for (const t of proposals) counts.set(t?.id, (counts.get(t?.id) ?? 0) + 1);
+  const proposalIds = new Set(proposals.map(p => p?.id).filter(Boolean));
 
   for (const t of proposals) {
     if (!nodes || !validTeam || !TaskSchema.safeParse(t).success || !t.id.trim() ||
-        counts.get(t.id) !== 1 || new Set(t.pointIds).size !== t.pointIds.length) {
+        counts.get(t.id) !== 1 || new Set(t.pointIds).size !== t.pointIds.length ||
+        t.dependsOn?.includes(t.id)) {
       rejected.push({ taskId: t?.id ?? "", code: "INVALID_TASK" });
       continue;
     }
@@ -90,7 +92,8 @@ export function validateTasks(proposals: Task[], points: Point[], team: TeamMemb
     const reason = manual ? t.reason || "Pending team review"
       : blockedBy.length ? HOLD + blockedBy.join(", ")
       : unavailable ? NO_HOURS : t.onHold ? "" : t.reason;
-    tasks.push({ ...t, onHold, reason });
+    const dependsOn = t.dependsOn ? t.dependsOn.filter(dep => proposalIds.has(dep)) : undefined;
+    tasks.push({ ...t, ...(dependsOn !== undefined ? { dependsOn } : {}), onHold, reason });
   }
   return { validGraph: Boolean(nodes), validTeam, tasks, rejected, heldTasks, unassigned };
 }

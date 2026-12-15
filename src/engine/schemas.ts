@@ -72,11 +72,38 @@ export const QuestionSchema = z.object({
   answeredAt: z.string().optional(),
 });
 
+const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
+
+export const BuddyCitationSchema = z.object({
+  pointId: z.string().max(64),
+  quote: z.string().max(300),
+});
+
+export const BuddyActionSchema = z.object({
+  id: z.string().max(64),
+  kind: z.enum(["add_client_question", "mark_readback"]),
+  pointId: z.string().max(64),
+  label: z.string().max(120),
+  text: z.string().max(500),
+  status: z.enum(["pending", "confirmed", "dismissed"]),
+});
+
+export const BuddyMessageSchema = z.object({
+  id: z.string().max(64),
+  role: z.enum(["user", "assistant"]),
+  content: z.string().max(2000),
+  citations: z.array(BuddyCitationSchema).max(6).optional(),
+  suggestedActions: z.array(BuddyActionSchema).max(4).optional(),
+  createdAt: z.string(),
+});
+
 export const TeamMemberSchema = z.object({
   id: z.string(),
   name: z.string().min(1).max(120),
   skills: z.array(z.string().max(80)),
   hoursPerWeek: z.number().finite().min(0).max(168),
+  lane: z.string().max(80).optional(),
+  daysOff: z.array(z.string().regex(isoDateRegex)).max(60).optional(),
 });
 
 export const TaskSchema = z.object({
@@ -86,6 +113,8 @@ export const TaskSchema = z.object({
   ownerId: z.string().nullable(),
   onHold: z.boolean(),
   reason: z.string(),
+  estimateHours: z.number().finite().min(0).max(1000).optional(),
+  dependsOn: z.array(z.string().max(64)).max(50).optional(),
 });
 
 export const IntakeSchema = z.object({
@@ -103,7 +132,7 @@ export const ReadbackSchema = z.object({
 
 // Structural validation only. Check references and receipts against the parsed brief.
 export const BriefSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   request: z.string().max(8000),
   intake: IntakeSchema,
   points: z.array(PointSchema).max(100),
@@ -113,6 +142,8 @@ export const BriefSchema = z.object({
   tasks: z.array(TaskSchema).max(100),
   clarity: z.number().finite().min(0).max(1),
   readback: ReadbackSchema,
+  buddyChat: z.array(BuddyMessageSchema).max(100),
+  planStartDate: z.string().regex(isoDateRegex).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 }) satisfies z.ZodType<Brief>;
