@@ -144,8 +144,8 @@ async function callUpstreamJson(params: {
       const base =
         process.env.AI_BASE_URL ??
         "https://generativelanguage.googleapis.com/v1beta";
-      url = `${base}/models/${encodeURIComponent(params.model)}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
-      headers = { "content-type": "application/json" };
+      url = `${base}/models/${encodeURIComponent(params.model)}:generateContent`;
+      headers = { "content-type": "application/json", "x-goog-api-key": params.apiKey };
       body = {
         systemInstruction: { parts: [{ text: params.system }] },
         contents: [{ role: "user", parts: [{ text: params.user }] }],

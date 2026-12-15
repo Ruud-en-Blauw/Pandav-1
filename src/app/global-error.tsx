@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import "./globals.css";
 import { beforeSendScrubber } from "@/lib/sentry";
 
 export default function GlobalError({
@@ -22,16 +23,24 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html lang="en">
-      <body className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-6 text-foreground">
-        <h2 className="text-xl font-bold">Something went wrong</h2>
-        <p className="text-sm text-muted-foreground">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <title>Something went wrong · BriefReady</title>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("briefready:theme");var d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d)}catch(e){}})()`,
+          }}
+        />
+      </head>
+      <body className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-6 text-center font-sans text-foreground">
+        <h1 className="font-display text-[32px] font-semibold leading-tight">Something went wrong</h1>
+        <p className="max-w-md text-base text-muted-foreground">
           An unexpected error occurred. Your local brief data is safe.
         </p>
         <button
           type="button"
           onClick={() => reset()}
-          className="rounded-md border border-border bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          className="min-h-11 rounded-full border border-transparent bg-primary px-6 py-2 font-sub text-sm font-semibold text-primary-foreground shadow-sm outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.97] motion-reduce:transition-none"
         >
           Try again
         </button>

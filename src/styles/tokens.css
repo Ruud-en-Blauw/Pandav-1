@@ -88,7 +88,7 @@
   --muted-foreground: #A7EBF2;
   --accent: #13547c;
   --accent-foreground: #eaf8fa;
-  --destructive: #e68267;
+  --destructive: #fbbca8;
   --border: rgba(167, 235, 242, 0.18);
   --input: rgba(167, 235, 242, 0.3);
   --ring: #54ACBF;
@@ -99,7 +99,7 @@
 
   --status-confirmed: #8fc498;
   --status-unclear: #f0ca72;
-  --status-missing: #e68267;
+  --status-missing: #fbbca8;
   --status-tint: 15%;
 
   --glass: color-mix(in oklab, var(--card) 68%, transparent);

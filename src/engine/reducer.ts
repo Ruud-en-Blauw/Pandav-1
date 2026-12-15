@@ -91,8 +91,11 @@ function recordAnswer(state: Brief, q: Question, answer: string, at: string): Br
   const questions = state.questions.map(item => item.id === q.id ? { ...item, answer, answeredAt: at } : item);
   const value = normalise(answer);
   const updated = changedPoint({ ...state, questions }, q.pointId, p => {
-    if (q.type === "lock_or_flex" && (value === "lock" || value === "flex")) {
-      return { ...p, mode: value };
+    if (q.type === "lock_or_flex") {
+      // Free text counts too ("Lock it: 3000 fixed", "flexible"); a lone flex word wins ties by order.
+      const lock = /\b(lock|locked|fixed|firm)\b/.test(value);
+      const flex = /\b(flex|flexible)\b/.test(value);
+      if (lock !== flex) return { ...p, mode: lock ? "lock" : "flex" };
     }
     const cut = q.type === "cut" && value === "cut it";
     const uncertain = /^(not sure|i don't know|don't know|dont know|skip|ask the client|i'll decide later)$|\b(maybe|depends|probably)\b/.test(value);
@@ -113,7 +116,10 @@ function recordAnswer(state: Brief, q: Question, answer: string, at: string): Br
     };
   });
   const target = updated.points.find(p => p.id === q.pointId)!;
-  if (target.status === "unclear" && (value === "ask the client" || followUpDepth(questions, q.pointId) >= 2)) {
+  // Never re-ask forever: after 3 answered questions on one point it is handed to the client.
+  const answeredOnPoint = questions.filter(item => item.pointId === q.pointId && item.answer?.trim()).length;
+  if ((target.status === "unclear" || target.status === "missing") &&
+      (value === "ask the client" || followUpDepth(questions, q.pointId) >= 2 || answeredOnPoint >= 3)) {
     return changedPoint(updated, q.pointId, p => ({ ...p, owner: "client", status: "on_hold" }));
   }
   return updated;
