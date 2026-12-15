@@ -1,10 +1,14 @@
-import { GlassButton, GlassPanel } from "@/components/glass";
+import { GlassButton } from "@/components/glass";
+import { ClarityCard } from "./ClarityCard";
 
 const STEPS = [
-  { number: "01", title: "Paste the request", body: "Drop in the client's email, DM, or notes — we pull out every requirement." },
-  { number: "02", title: "Review", body: "See what's confirmed with a quote, what's unclear, and what's missing." },
-  { number: "03", title: "Ask", body: "Answer quick questions yourself, or send open ones straight to the client." },
-  { number: "04", title: "Hand off", body: "Walk away with a clear scope brief, client read-back, and build checklist." },
+  { number: "1", title: "Paste the request", body: "Drop in the client's email, DM, or notes. We pull out every requirement." },
+  {
+    number: "2",
+    title: "Review the evidence",
+    body: "See what's confirmed with a quote, what's unclear, and what's missing. Answer quick questions yourself, or send open ones straight to the client.",
+  },
+  { number: "3", title: "Hand off", body: "Walk away with a clear scope brief, client read-back, and build checklist." },
 ];
 
 export function HowItWorks() {
@@ -12,38 +16,39 @@ export function HowItWorks() {
     <section
       id="how"
       aria-labelledby="how-title"
-      className="ambient-canvas scroll-mt-24 px-5 py-24 md:px-8"
+      className="scroll-mt-24 bg-background px-4 py-12 sm:px-6 md:py-16 lg:px-8"
     >
-      <div className="mx-auto max-w-6xl">
-        <p className="font-sub text-sm font-semibold uppercase tracking-[.08em] text-primary">
+      <div className="mx-auto max-w-[1200px]">
+        <p className="font-sub text-xs font-semibold uppercase tracking-[0.04em] text-primary">
           The freelance brief loop
         </p>
-        <h2
-          id="how-title"
-          className="mt-3 font-display text-[clamp(36px,5vw,64px)] leading-tight text-foreground"
-        >
-          From request to brief in four steps.
+        <h2 id="how-title" className="mt-2 font-display text-[28px] leading-[34px] font-semibold text-foreground">
+          From request to brief in three steps.
         </h2>
-        <ol className="mt-10 grid gap-5 md:grid-cols-4">
+        <ol className="mt-8 grid gap-4 md:grid-cols-3 md:gap-6">
           {STEPS.map((step) => (
-            <li key={step.number}>
-              <GlassPanel className="h-full p-6">
-                <span className="inline-flex rounded-full bg-primary/12 px-2.5 py-0.5 font-sub text-sm font-bold text-primary">
-                  {step.number}
-                </span>
-                <h3 className="mt-3 font-sub text-lg font-semibold text-foreground">{step.title}</h3>
-                <p className="mt-2 font-sans text-base leading-relaxed text-foreground/85">{step.body}</p>
-              </GlassPanel>
+            <li key={step.number} className="rounded-lg border border-border bg-card p-4 sm:p-6">
+              <span
+                aria-hidden="true"
+                className="inline-flex size-8 items-center justify-center rounded-full bg-primary font-sans text-sm font-semibold text-primary-foreground"
+              >
+                {step.number}
+              </span>
+              <h3 className="mt-3 font-sans text-xl leading-7 font-semibold text-card-foreground">{step.title}</h3>
+              <p className="mt-2 font-sans text-base leading-[26px] text-card-foreground">{step.body}</p>
             </li>
           ))}
         </ol>
-        <div className="mt-10 flex flex-wrap items-center gap-4">
-          <p className="text-base text-foreground/90">
-            Every answer updates the brief and pushes your clarity score toward the 80% target.
-          </p>
-          <GlassButton href="/intake?demo=1" variant="glass">
-            Try the demo
-          </GlassButton>
+        <div className="mt-8 grid items-center gap-6 lg:grid-cols-[1fr_auto]">
+          <div className="flex flex-col items-start gap-4">
+            <p className="max-w-[60ch] font-sans text-base leading-[26px] text-foreground">
+              Every answer updates the brief and pushes your clarity score toward the 80% target.
+            </p>
+            <GlassButton href="/intake?demo=1" variant="glass">
+              Try the demo
+            </GlassButton>
+          </div>
+          <ClarityCard />
         </div>
       </div>
     </section>

@@ -4,6 +4,7 @@ import { Footer } from "@/components/landing/Footer";
 import { Hero } from "@/components/landing/Hero";
 import { HowItWorks } from "@/components/landing/HowItWorks";
 import { LandingNav } from "@/components/landing/LandingNav";
+import { MoreFeatures } from "@/components/landing/MoreFeatures";
 import { Outputs } from "@/components/landing/Outputs";
 import { Privacy } from "@/components/landing/Privacy";
 import { Statement } from "@/components/landing/Statement";
@@ -21,8 +22,9 @@ export default function Home() {
       <main id="main">
         <Hero />
         <HowItWorks />
-        <Statement />
         <Outputs />
+        <Statement />
+        <MoreFeatures />
         <Privacy />
         <Closing />
       </main>
