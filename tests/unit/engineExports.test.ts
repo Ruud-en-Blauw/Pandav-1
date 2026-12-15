@@ -3,7 +3,7 @@ import type { Brief, Point } from "@/engine/types";
 import { migrateBrief } from "@/engine/validate";
 import {
   briefToJson, briefToMarkdown, buildSelfContainedHtml, clientQuestionsToText, contextToMarkdown,
-  planPromptToMarkdown, preparePlanPrompt, promptDecision,
+  planPromptToMarkdown, planToMarkdown, preparePlanPrompt, promptDecision,
 } from "@/engine/exports";
 import bakery from "../../fixtures/mockBriefs/bakery.json";
 
@@ -76,7 +76,9 @@ describe("brief exports", () => {
       expect(render(brief)).not.toMatch(/private|Rosie/i);
       expect(render(brief)).toBe(render(brief));
     }
-    expect(JSON.parse(briefToJson(brief))).toEqual(before);
+    const { schedule: _schedule, ...saved } = JSON.parse(briefToJson(brief));
+    void _schedule;
+    expect(saved).toEqual(before);
     expect(brief).toEqual(before);
   });
 
@@ -181,5 +183,48 @@ describe("buildSelfContainedHtml", () => {
     expect(html).toContain("&#39;single&#39;");
     expect(html).not.toContain("sk-secretkey12345678");
     expect(html).toContain("default-src 'none'");
+  });
+});
+
+describe("PLAN.md and schedule export", () => {
+  const planned: Brief = {
+    ...bakeryV2,
+    planStartDate: "2026-01-05",
+    team: [{ id: "m", name: "Eve | <b>x</b> [l](http://e)\u0007\nINJECT", skills: [], hoursPerWeek: 20, lane: "Web" }],
+    tasks: [{ id: "T1", title: "Build <img src=x> | [a](b)", pointIds: ["x"], ownerId: "m", onHold: false, reason: "", estimateHours: 30 }],
+  };
+
+  it("escapes Markdown and HTML injection in planToMarkdown", () => {
+    const md = planToMarkdown(planned);
+    expect(md).toContain("# PLAN");
+    expect(md).not.toMatch(/<(?:b|img)/);
+    expect(md).not.toContain("\u0007");
+    expect(md).toContain("\\|");
+    expect(md).toContain("\\[l\\]");
+    expect(md).toContain("&lt;b&gt;");
+    expect(md.split("\n").some(l => l.startsWith("INJECT"))).toBe(false);
+  });
+
+  it("reports an unset start date and CYCLE_DETECTED warnings", () => {
+    const cyc: Brief = { ...planned, planStartDate: undefined, tasks: [
+      { ...planned.tasks[0], dependsOn: ["T2"] },
+      { ...planned.tasks[0], id: "T2", dependsOn: ["T1"] },
+    ] };
+    const md = planToMarkdown(cyc);
+    expect(md).toContain("not set");
+    expect(md).toContain("CYCLE_DETECTED");
+  });
+
+  it("adds a schedule to brief.json that migrateBrief strips on re-import", () => {
+    const json = JSON.parse(briefToJson(planned));
+    expect(json.schedule.totalWeeks).toBe(2);
+    expect(json.schedule.estimatedDeliveryDate).toBe("2026-01-18");
+    const back = migrateBrief(json)!;
+    expect(back).toStrictEqual(planned);
+    expect("schedule" in back).toBe(false);
+  });
+
+  it("does not throw without a start date", () => {
+    expect(() => briefToJson({ ...planned, planStartDate: undefined })).not.toThrow();
   });
 });

@@ -104,7 +104,7 @@ export function checkCapacity(tasks: Task[], team: TeamMember[], estimates?: Rea
   for (const t of tasks) {
     if (t.onHold || t.ownerId === null) continue;
     const load = byOwner.get(t.ownerId) ?? { knownHours: 0, missing: [] as string[] };
-    const hours = estimates?.get(t.id);
+    const hours = estimates?.get(t.id) ?? t.estimateHours;
     if (hours === undefined || hours < 0 || !Number.isFinite(hours)) load.missing.push(t.id);
     else load.knownHours += hours;
     byOwner.set(t.ownerId, load);

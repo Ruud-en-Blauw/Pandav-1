@@ -2,6 +2,7 @@
 export * from "./decisions";
 export * from "./validate";
 export * from "./tasks";
+export * from "./scheduler";
 export * from "./createEmptyBrief";
 export { findVagueWords } from "./lexicon";
 export * from "./types";

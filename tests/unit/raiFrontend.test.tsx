@@ -189,23 +189,20 @@ describe("TeamPage", () => {
     fireEvent.change(first, { target: { value: "12" } });
     fireEvent.change(second, { target: { value: "16" } });
     expect(screen.getByText(/28 of 20 h.*8 h over.*1 estimate missing/)).toBeTruthy();
-    fireEvent.change(second, { target: { value: "" } });
-    expect(screen.getByText(/12 of 20 h.*Capacity unverified.*2 estimates missing/)).toBeTruthy();
-    fireEvent.change(second, { target: { value: "16" } });
     fireEvent.change(third, { target: { value: "0" } });
     fireEvent.change(screen.getByLabelText("Assign T2"), { target: { value: "Alex" } });
     expect(screen.getByText(/16 of 20 h.*4 h available/)).toBeTruthy();
     expect(screen.getByText(/12 of 20 h.*8 h available/)).toBeTruthy();
     fireEvent.change(first, { target: { value: "-1" } });
-    expect(screen.getByText(/Capacity unverified/)).toBeTruthy();
     expect(first.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("Enter zero or more hours in steps of 0.25.")).toBeTruthy();
     fireEvent.change(first, { target: { value: "19.75" } });
     expect(screen.getByText(/19.75 of 20 h.*0.25 h available/)).toBeTruthy();
     const results = await axe.run(container);
     expect(results.violations.filter(v => v.impact === "serious" || v.impact === "critical")).toEqual([]);
   });
 
-  it("keeps estimates on a failed split and clears them when a new proposal reuses an ID", async () => {
+  it("persists estimates, keeps them on a failed split and replaces them after confirmation", async () => {
     const fetchMock = vi.fn()
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce({ ok: true, json: async () => ({ tasks: [{ ...plan.tasks[0], title: "Revised menu" }] }) });
@@ -215,14 +212,27 @@ describe("TeamPage", () => {
     fireEvent.change(await estimate(), { target: { value: "8" } });
     const split = screen.getByRole("button", { name: "Split work" });
     fireEvent.click(split);
+    fireEvent.click(await screen.findByRole("button", { name: "Replace and split" }));
     await screen.findByRole("button", { name: "Try again" });
     expect((await estimate()).value).toBe("8");
-    fireEvent.click(split);
+    fireEvent.click(screen.getByRole("button", { name: "Split work" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Replace and split" }));
     await screen.findByText("Revised menu");
     expect((await estimate()).value).toBe("");
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
       points: plan.points.slice(0, 2), team: plan.team,
     });
+  });
+
+  it("shows inline errors for an empty member name and hours, and a delivery date input", async () => {
+    render(wrap(<TeamPage />, plan));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: " " } });
+    fireEvent.change(screen.getByLabelText("Hours per week"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add member" }));
+    expect(screen.getByText("Enter a name.")).toBeTruthy();
+    expect(screen.getByText("Enter between 1 and 80 hours per week.")).toBeTruthy();
+    expect(screen.getByLabelText("Name").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByLabelText("Plan start date")).toBeTruthy();
   });
 
   it("adds members, splits work via /api/team-split, and displays on-hold tasks", async () => {

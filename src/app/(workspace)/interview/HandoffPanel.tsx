@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Check, Copy, Download } from "lucide-react";
 import {
   briefToJson,
@@ -8,7 +9,9 @@ import {
   clientQuestionsToText,
   contextToMarkdown,
   deriveWorkflowState,
+  planToMarkdown,
   preparePlanPrompt,
+  scheduleTeamPlan,
 } from "@/engine";
 import { useBrief } from "@/engine/store/BriefProvider";
 import { GlassButton } from "@/components/glass/GlassButton";
@@ -30,6 +33,7 @@ type ExportSpec = {
   mimeType: string;
   content: string;
   blocked?: boolean;
+  blockedReason?: string;
 };
 
 function triggerDownload(filename: string, content: string, mimeType: string) {
@@ -54,6 +58,10 @@ export function HandoffPanel() {
 
   const workflow = deriveWorkflowState(brief);
   const prompt = preparePlanPrompt(brief);
+  const schedule = scheduleTeamPlan(brief);
+  const noTasks = brief.tasks.length === 0;
+  const planBlocked = noTasks ||
+    schedule.errors.some(e => e.code === "CYCLE_DETECTED" || e.code === "IMPOSSIBLE_SCHEDULE");
   const exportsList: ExportSpec[] = [
     {
       id: "brief-md",
@@ -85,6 +93,17 @@ export function HandoffPanel() {
       content: clientQuestionsToText(brief),
     },
     {
+      id: "plan-md",
+      label: "Plan",
+      filename: "PLAN.md",
+      mimeType: "text/markdown;charset=utf-8",
+      content: planToMarkdown(brief),
+      blocked: planBlocked,
+      blockedReason: noTasks
+        ? "No tasks yet. Split work on the Team page to build a schedule."
+        : "Fix the dependency cycle or impossible schedule on the Team page to unlock PLAN.md.",
+    },
+    {
       id: "brief-json",
       label: "JSON",
       filename: "brief.json",
@@ -112,7 +131,7 @@ export function HandoffPanel() {
   };
 
   const handleDownloadAll = () => {
-    const shareable = exportsList.filter(item => !item.blocked && item.id !== "brief-json");
+    const shareable = exportsList.filter(item => !item.blocked && item.id !== "brief-json" && item.id !== "plan-md");
     for (const item of shareable) {
       triggerDownload(item.filename, item.content, item.mimeType);
     }
@@ -201,7 +220,13 @@ export function HandoffPanel() {
                 )}
                 {item.blocked ? (
                   <p className="mb-3 rounded-xl border border-unclear-fg/35 bg-unclear-bg px-3.5 py-2 font-sans text-sm font-medium text-unclear-fg">
-                    Copy and download unlock after you review and approve this brief in Read-back.
+                    {item.blockedReason ?? "Copy and download unlock after you review and approve this brief in Read-back."}
+                    {item.id === "plan-md" ? (
+                      <>
+                        {" "}
+                        <Link href="/team" className="underline underline-offset-2">Open Team planner</Link>
+                      </>
+                    ) : null}
                   </p>
                 ) : null}
                 <div className="relative">
