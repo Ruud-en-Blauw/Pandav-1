@@ -57,9 +57,13 @@ function emit(next: Session | null) {
 
 export const betterAuthAdapter: AuthAdapter = {
   mode: "better-auth",
+  // GitHub needs server credentials; the client only learns about them through
+  // this build-time flag, so the button is hidden unless it is set.
   providers: [
     { id: "google", label: "Google" },
-    { id: "github", label: "GitHub" },
+    ...(process.env.NEXT_PUBLIC_AUTH_GITHUB === "1"
+      ? [{ id: "github" as const, label: "GitHub" }]
+      : []),
   ],
   getSession: () => current,
   subscribe(cb) {
