@@ -44,7 +44,7 @@ export default defineConfig({
           ...process.env,
           AI_PROVIDER: process.env.AI_PROVIDER ?? "mock",
           NEXT_PUBLIC_APP_ENV: process.env.NEXT_PUBLIC_APP_ENV ?? "preview",
-          NEXT_PUBLIC_AUTH_MODE: process.env.NEXT_PUBLIC_AUTH_MODE ?? "demo",
+          NEXT_PUBLIC_AUTH_MODE: process.env.NEXT_PUBLIC_AUTH_MODE ?? "local",
           UPSTASH_REDIS_REST_URL: "",
           UPSTASH_REDIS_REST_TOKEN: "",
         },

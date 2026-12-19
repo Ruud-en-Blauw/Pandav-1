@@ -1,4 +1,4 @@
-import { getProvider } from "@/ai/provider";
+import { getProvider, resolveTimeoutMs } from "@/ai/provider";
 import { parseAndRunAiRoute } from "@/ai/routeHelper";
 import {
   ExtractRequestSchema,
@@ -9,8 +9,8 @@ import { findVagueWords, mergeVagueWords } from "@/engine/lexicon";
 import { verifyPoints } from "@/engine/verify";
 
 export const dynamic = "force-dynamic";
-// Above the 30 s AI timeout so clients get the JSON AI_TIMEOUT error, not a platform 504.
-export const maxDuration = 45;
+// AI timeout is 25s + 10 s so clients get the JSON AI_TIMEOUT error, not a platform 504.
+export const maxDuration = 35;
 
 /** Verify every provider receipt before returning the extraction. */
 export async function POST(req: Request) {
@@ -32,6 +32,7 @@ export async function POST(req: Request) {
         points: verifiedPoints,
         vagueWords,
       };
-    }
+    },
+    resolveTimeoutMs("extract")
   );
 }

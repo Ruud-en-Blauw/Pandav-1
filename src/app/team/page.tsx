@@ -231,7 +231,7 @@ function TeamPlanner() {
             pending work.
           </p>
         </div>
-        <div className="flex flex-col items-start gap-1.5 sm:items-end">
+        <div data-tour="team-split" className="flex flex-col items-start gap-1.5 sm:items-end">
           <Button
             type="button"
             variant="primary"
@@ -264,7 +264,7 @@ function TeamPlanner() {
         />
       ) : null}
 
-      <Card className="space-y-4 p-5 sm:p-6">
+      <Card data-tour="team-add" className="space-y-4 p-5 sm:p-6">
         <h2 className="font-sub text-lg font-semibold text-foreground">
           Add yourself or a collaborator
         </h2>
@@ -401,7 +401,7 @@ function TeamPlanner() {
       </Card>
 
       {brief.tasks.length > 0 && (
-        <div className="space-y-1">
+        <div data-tour="team-workload" className="space-y-1">
           <h2 className="font-sub text-lg font-semibold">Weekly workload</h2>
           <p id="estimate-help" className="text-sm text-muted-foreground">
             Enter hours in 15-minute steps. Estimates and dependencies are saved with the brief.

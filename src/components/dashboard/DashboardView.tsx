@@ -104,7 +104,7 @@ export function DashboardView() {
           <h1 className="font-display text-[32px] font-bold leading-10 text-foreground">
             Your briefs
           </h1>
-          <p className="font-sans text-base text-muted-foreground">
+          <p className="font-sans text-base text-muted-foreground" data-tour="dashboard-privacy">
             Turn messy client messages into quote-ready briefs. Everything stays in this browser.
           </p>
         </div>
@@ -115,7 +115,11 @@ export function DashboardView() {
               Try demo brief
             </GlassButton>
           ) : null}
-          <GlassButton variant={briefs.length > 0 ? "primary" : "glass"} onClick={startNew}>
+          <GlassButton
+            variant={briefs.length > 0 ? "primary" : "glass"}
+            onClick={startNew}
+            data-tour="dashboard-new"
+          >
             <Plus aria-hidden="true" className="size-4" />
             New brief
           </GlassButton>

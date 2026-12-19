@@ -19,9 +19,6 @@ export function Privacy() {
             Request text never logged.
           </li>
         </ul>
-        <p className="mt-4 font-sans text-sm leading-5 text-muted-foreground">
-          Demo sign-in is simulated. Nothing is sent.
-        </p>
       </div>
     </section>
   );

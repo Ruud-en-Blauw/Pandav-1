@@ -1,5 +1,6 @@
 import { inspect } from "@/engine";
 import type { Brief } from "@/engine/types";
+import type { BuddyEmbodiment } from "./moods";
 
 export const BUDDY_ALLOWED_ROUTES = [
   "/dashboard",
@@ -62,6 +63,8 @@ export type BuddyPrefs = {
   dismissedIds: string[];
   lastShownAt: number;
   seenTipIds: string[];
+  /** Chosen mascot look. Missing in older saved prefs; read falls back to the default. */
+  embodiment?: BuddyEmbodiment | undefined;
 };
 
 export type BuddySignals = {
@@ -192,4 +195,86 @@ export function selectBuddyTip(signals: BuddySignals): BuddyTip | null {
   if (!nextId) return null;
 
   return pickVariant(nextId, prefs.seenTipIds);
+}
+
+export type BuddyQuipId =
+  | "intake-hello"
+  | "review-hello"
+  | "interview-hello"
+  | "team-hello"
+  | "dashboard-hello"
+  | "clarity-up"
+  | "extract-failed"
+  | "handoff-ready"
+  | "welcome-back";
+
+const QUIPS: Record<BuddyQuipId, string> = {
+  "intake-hello": "Hi, I'm Pip. Paste the messy bit and I'll help you find what's missing.",
+  "review-hello": "Each point links back to the client's own words. Check the shaky ones.",
+  "interview-hello": "One question at a time. Skipping is fine.",
+  "team-hello": "Solo is fine too. Add just yourself.",
+  "dashboard-hello": "Your briefs live in this browser only.",
+  "clarity-up": "Clarity went up. Nice one.",
+  "extract-failed": "That didn't work. Your text is still here; try again.",
+  "handoff-ready": "Ready to hand off. That was quick.",
+  "welcome-back": "Oh, you're back. Pick up where you left off.",
+};
+
+const ROUTE_QUIP: Record<string, BuddyQuipId> = {
+  "/intake": "intake-hello",
+  "/review": "review-hello",
+  "/interview": "interview-hello",
+  "/team": "team-hello",
+  "/dashboard": "dashboard-hello",
+};
+
+export const QUIP_MIN_GAP_MS = 90_000;
+export const QUIP_MAX_PER_SESSION = 5;
+
+export type BuddyQuipEvent = "route" | "clarity_up" | "extract_failed" | "handoff_ready" | "wake";
+
+export type BuddyQuip = { id: BuddyQuipId; text: string };
+
+export type BuddyQuipContext = {
+  event: BuddyQuipEvent;
+  pathname: string;
+  now: number;
+  lastQuipAt: number;
+  shownCount: number;
+  /** Quip ids already shown or dismissed this session. */
+  usedIds: readonly string[];
+  prefs: Pick<BuddyPrefs, "muted" | "snoozeUntil">;
+};
+
+/**
+ * Picks at most one short quip for an event. Pure and offline. Not spammy:
+ * respects mute/snooze, a minimum gap, a per-session cap and never repeats an id.
+ * Errors skip the gap (they are useful), everything else obeys it.
+ */
+export function selectBuddyQuip(ctx: BuddyQuipContext): BuddyQuip | null {
+  if (ctx.prefs.muted || ctx.now < ctx.prefs.snoozeUntil) return null;
+  if (ctx.shownCount >= QUIP_MAX_PER_SESSION) return null;
+  const urgent = ctx.event === "extract_failed";
+  if (!urgent && ctx.lastQuipAt > 0 && ctx.now - ctx.lastQuipAt < QUIP_MIN_GAP_MS) return null;
+
+  let id: BuddyQuipId | undefined;
+  switch (ctx.event) {
+    case "route":
+      id = ROUTE_QUIP[ctx.pathname];
+      break;
+    case "clarity_up":
+      id = "clarity-up";
+      break;
+    case "extract_failed":
+      id = "extract-failed";
+      break;
+    case "handoff_ready":
+      id = "handoff-ready";
+      break;
+    case "wake":
+      id = "welcome-back";
+      break;
+  }
+  if (!id || (!urgent && ctx.usedIds.includes(id))) return null;
+  return { id, text: QUIPS[id] };
 }

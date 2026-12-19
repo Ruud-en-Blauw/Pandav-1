@@ -89,6 +89,70 @@ export class AiTransientError extends Error {
   }
 }
 
+export class AiNotConfiguredError extends Error {
+  constructor(message = "AI provider is not configured") {
+    super(message);
+    this.name = "AiNotConfiguredError";
+  }
+}
+
+export class AiBlockedError extends Error {
+  constructor(message = "AI response was blocked by safety filters") {
+    super(message);
+    this.name = "AiBlockedError";
+  }
+}
+
+export class AiQuotaError extends Error {
+  constructor(message = "AI provider quota exceeded") {
+    super(message);
+    this.name = "AiQuotaError";
+  }
+}
+
+/** Per-route upstream timeouts (ms). AI_TIMEOUT_MS overrides all when set. */
+export const ROUTE_TIMEOUT_MS = {
+  extract: 25000,
+  question: 15000,
+  followup: 15000,
+  "buddy-chat": 12000,
+  "team-split": 30000,
+} as const;
+
+export function resolveTimeoutMs(route: keyof typeof ROUTE_TIMEOUT_MS): number {
+  const envTimeout = Number(process.env.AI_TIMEOUT_MS);
+  if (Number.isFinite(envTimeout) && envTimeout > 0) return envTimeout;
+  return ROUTE_TIMEOUT_MS[route];
+}
+
+export const DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
+
+/** Thinking config by model id. Never returns both budget and level. */
+export function geminiThinkingConfig(
+  model: string
+): Record<string, unknown> | undefined {
+  const m = model.toLowerCase();
+  if (m.startsWith("gemini-2.5-flash")) return { thinkingBudget: 0 };
+  if (m.startsWith("gemini-3") || m.startsWith("gemini-4")) {
+    return { thinkingLevel: "minimal" };
+  }
+  return undefined;
+}
+
+function resolveBaseUrl(fallback: string): string {
+  const raw = (process.env.AI_BASE_URL ?? "").trim();
+  if (!raw) return fallback;
+  if (raw.startsWith("https://")) return raw;
+  const env = process.env.NODE_ENV;
+  if (
+    (env === "test" || env === "development") &&
+    /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(raw)
+  ) {
+    return raw;
+  }
+  throw new AiNotConfiguredError("AI_BASE_URL must be an https URL");
+}
+
 export function getDefaultTimeoutMs(): number {
   const envTimeout = Number(process.env.AI_TIMEOUT_MS);
   return Number.isFinite(envTimeout) && envTimeout > 0 ? envTimeout : 30000;
@@ -136,8 +200,7 @@ async function callUpstreamJson(params: {
     let body: unknown;
 
     if (params.providerName === "anthropic") {
-      url =
-        process.env.AI_BASE_URL ?? "https://api.anthropic.com/v1/messages";
+      url = resolveBaseUrl("https://api.anthropic.com/v1/messages");
       headers = {
         "content-type": "application/json",
         "x-api-key": params.apiKey,
@@ -151,9 +214,10 @@ async function callUpstreamJson(params: {
         messages: [{ role: "user", content: params.user }],
       };
     } else if (params.providerName === "gemini") {
-      const base =
-        process.env.AI_BASE_URL ??
-        "https://generativelanguage.googleapis.com/v1beta";
+      const base = resolveBaseUrl(
+        "https://generativelanguage.googleapis.com/v1beta"
+      );
+      const thinking = geminiThinkingConfig(params.model);
       url = `${base}/models/${encodeURIComponent(params.model)}:generateContent`;
       headers = { "content-type": "application/json", "x-goog-api-key": params.apiKey };
       body = {
@@ -163,13 +227,12 @@ async function callUpstreamJson(params: {
           temperature: params.temperature,
           ...(params.maxTokens ? { maxOutputTokens: params.maxTokens } : {}),
           responseMimeType: "application/json",
+          ...(thinking ? { thinkingConfig: thinking } : {}),
         },
       };
     } else {
       // Default: OpenAI-compatible chat completions
-      url =
-        process.env.AI_BASE_URL ??
-        "https://api.openai.com/v1/chat/completions";
+      url = resolveBaseUrl("https://api.openai.com/v1/chat/completions");
       headers = {
         "content-type": "application/json",
         authorization: `Bearer ${params.apiKey}`,
@@ -193,7 +256,11 @@ async function callUpstreamJson(params: {
       signal: controller.signal,
     });
 
-    if (res.status === 429 || res.status >= 500) {
+    if (res.status === 429) {
+      if (params.providerName === "gemini") throw new AiQuotaError();
+      throw new AiTransientError(res.status);
+    }
+    if (res.status >= 500) {
       throw new AiTransientError(res.status);
     }
 
@@ -208,10 +275,27 @@ async function callUpstreamJson(params: {
       const content = payload.content as Array<{ text?: string }> | undefined;
       textContent = content?.[0]?.text;
     } else if (params.providerName === "gemini") {
-      const candidates = payload.candidates as
-        | Array<{ content?: { parts?: Array<{ text?: string }> } }>
+      const feedback = payload.promptFeedback as
+        | { blockReason?: string }
         | undefined;
-      textContent = candidates?.[0]?.content?.parts?.[0]?.text;
+      if (feedback?.blockReason) throw new AiBlockedError();
+      const candidates = payload.candidates as
+        | Array<{
+            finishReason?: string;
+            content?: {
+              parts?: Array<{ text?: string; thought?: boolean }>;
+            };
+          }>
+        | undefined;
+      const cand = candidates?.[0];
+      if (cand?.finishReason === "SAFETY") throw new AiBlockedError();
+      if (cand?.finishReason === "MAX_TOKENS") {
+        throw new AiInvalidError("AI response truncated (MAX_TOKENS)");
+      }
+      textContent = cand?.content?.parts
+        ?.filter((part) => !part.thought && typeof part.text === "string")
+        .map((part) => part.text)
+        .join("");
     } else {
       const choices = payload.choices as
         | Array<{ message?: { content?: string } }>
@@ -241,11 +325,11 @@ async function callUpstreamJson(params: {
 
 export async function completeWithRetry<T>(
   rawCall: (userPrompt: string, timeoutMs: number) => Promise<unknown>,
-  options: CompleteOptions<T>
+  options: CompleteOptions<T>,
+  maxTransientRetries = 2
 ): Promise<T> {
   const timeoutMs = options.timeoutMs ?? getDefaultTimeoutMs();
   const deadline = Date.now() + timeoutMs;
-  const maxTransientRetries = 2;
 
   const invokeWithBackoff = async (prompt: string): Promise<unknown> => {
     let attempt = 0;
@@ -299,11 +383,18 @@ export async function completeWithRetry<T>(
 }
 
 function createFetchProvider(providerName: string): AiProvider {
-  const apiKey = process.env.AI_API_KEY ?? "";
-  const model = process.env.AI_MODEL ?? "";
+  const isGemini = providerName === "gemini";
+  const apiKey =
+    (isGemini ? process.env.GEMINI_API_KEY || process.env.AI_API_KEY : process.env.AI_API_KEY) ??
+    "";
+  const model =
+    process.env.AI_MODEL || (isGemini ? DEFAULT_GEMINI_MODEL : "");
   if (!apiKey || !model) {
-    throw new Error("AI_API_KEY and AI_MODEL must be set for real AI provider");
+    throw new AiNotConfiguredError(
+      "AI API key and AI_MODEL must be set for real AI provider"
+    );
   }
+  const retries = isGemini ? 1 : 2;
 
   const provider: AiProvider = {
     async complete<T>(options: CompleteOptions<T>): Promise<T> {
@@ -319,7 +410,8 @@ function createFetchProvider(providerName: string): AiProvider {
             timeoutMs,
             maxTokens: options.maxTokens,
           }),
-        options
+        options,
+        retries
       );
     },
 
@@ -329,6 +421,7 @@ function createFetchProvider(providerName: string): AiProvider {
         user: formatExtractionInput(input.request, input.intake),
         schema: ExtractResponseSchema,
         temperature: EXTRACTION_TEMPERATURE,
+        timeoutMs: resolveTimeoutMs("extract"),
       });
     },
 
@@ -338,6 +431,7 @@ function createFetchProvider(providerName: string): AiProvider {
         user: formatQuestionInput(input),
         schema: QuestionResponseSchema,
         temperature: QUESTION_TEMPERATURE,
+        timeoutMs: resolveTimeoutMs("question"),
       });
     },
 
@@ -347,6 +441,7 @@ function createFetchProvider(providerName: string): AiProvider {
         user: formatFollowupInput(input),
         schema: FollowupResponseSchema,
         temperature: FOLLOWUP_TEMPERATURE,
+        timeoutMs: resolveTimeoutMs("followup"),
       });
     },
 
@@ -356,6 +451,7 @@ function createFetchProvider(providerName: string): AiProvider {
         user: formatTeamSplitInput(input),
         schema: TeamSplitResponseSchema,
         temperature: TEAM_SPLIT_TEMPERATURE,
+        timeoutMs: resolveTimeoutMs("team-split"),
       });
     },
 
@@ -365,6 +461,7 @@ function createFetchProvider(providerName: string): AiProvider {
         user: formatBuddyChatInput(input),
         schema: BuddyChatModelResponseSchema,
         temperature: BUDDY_CHAT_TEMPERATURE,
+        timeoutMs: resolveTimeoutMs("buddy-chat"),
         maxTokens: 1024,
       });
     },
@@ -374,16 +471,33 @@ function createFetchProvider(providerName: string): AiProvider {
 }
 
 export function getProvider(): AiProvider {
-  const provider = (process.env.AI_PROVIDER ?? "mock").toLowerCase();
-  if (provider === "mock") {
+  const explicit = (process.env.AI_PROVIDER ?? "").trim().toLowerCase();
+  if (!explicit) {
+    if (process.env.GEMINI_API_KEY || process.env.AI_API_KEY) {
+      return createFetchProvider("gemini");
+    }
+    if (process.env.NODE_ENV === "production") {
+      throw new AiNotConfiguredError();
+    }
+    return mockProvider;
+  }
+  if (explicit === "mock") {
     return mockProvider;
   }
   if (
-    provider === "openai" ||
-    provider === "anthropic" ||
-    provider === "gemini"
+    explicit === "openai" ||
+    explicit === "anthropic" ||
+    explicit === "gemini"
   ) {
-    return createFetchProvider(provider);
+    return createFetchProvider(explicit);
   }
-  throw new Error(`Unsupported AI_PROVIDER: ${provider}`);
+  throw new Error(`Unsupported AI_PROVIDER: ${explicit}`);
+}
+
+/** Name of the active provider without constructing it. Never throws. */
+export function getProviderName(): string {
+  const explicit = (process.env.AI_PROVIDER ?? "").trim().toLowerCase();
+  if (explicit) return explicit;
+  if (process.env.GEMINI_API_KEY || process.env.AI_API_KEY) return "gemini";
+  return "mock";
 }

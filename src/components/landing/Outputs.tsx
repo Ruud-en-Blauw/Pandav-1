@@ -52,7 +52,7 @@ export function Outputs() {
         <h2 id="outputs-title" className="mt-2 font-display text-[1.75rem] leading-[2.125rem] font-semibold text-foreground">
           What you get
         </h2>
-        <ul className="mt-8 grid gap-4 md:grid-cols-2 md:gap-6">
+        <ul data-tour="landing-outputs" className="mt-8 grid gap-4 md:grid-cols-2 md:gap-6">
           {OUTPUTS.map((output) => (
             <li key={output.title} className="rounded-lg border border-border bg-card p-4 sm:p-6">
               <h3 className="font-sans text-xl leading-7 font-semibold text-card-foreground">{output.title}</h3>

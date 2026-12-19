@@ -66,6 +66,7 @@ export default function InterviewPage() {
 
       <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)_360px]">
         <section
+          data-tour="interview-request"
           aria-labelledby="request-pane-heading"
           className="order-2 flex min-w-0 flex-col gap-3 lg:sticky lg:top-20 lg:order-none lg:self-start"
         >
@@ -85,11 +86,11 @@ export default function InterviewPage() {
           </Card>
         </section>
 
-        <div className="order-1 min-w-0 lg:order-none">
+        <div data-tour="interview-thread" className="order-1 min-w-0 lg:order-none">
           <InterviewThread onActivePointChange={setActivePointId} />
         </div>
 
-        <div className="order-3 min-w-0 lg:order-none">
+        <div data-tour="interview-editor" className="order-3 min-w-0 lg:order-none">
           <BriefEditor activePointId={activePointId} />
         </div>
       </div>

@@ -22,7 +22,7 @@ export function Hero() {
           <p className="max-w-[60ch] font-sans text-lg leading-7 text-foreground">
             Paste what the client sent. Get quote-backed scope, questions and a plan.
           </p>
-          <div className="flex flex-col items-start gap-3">
+          <div data-tour="landing-start" className="flex flex-col items-start gap-3">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <GlassButton href="/intake" variant="primary" className="min-h-[52px] px-6 text-base">
                 Create a brief
@@ -32,6 +32,12 @@ export function Hero() {
                 className="inline-flex min-h-11 items-center px-2 font-sans text-base font-semibold text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Try with a sample request
+              </Link>
+              <Link
+                href="/intake?demo=1&tour=1"
+                className="inline-flex min-h-11 items-center px-2 font-sans text-base font-semibold text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                Take the tour
               </Link>
             </div>
             <p className="font-sans text-sm leading-5 text-muted-foreground">

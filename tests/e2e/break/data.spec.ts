@@ -356,12 +356,13 @@ test.describe.serial("data-breaker: blanks and caps (rate-limit safe)", () => {
       }
     });
 
-    await test.step("Client blanks: /signin email form blocks empty input in demo mode", async () => {
+    await test.step("Local mode: /signin shows the not-enabled note, no fake sign-in, skip link works", async () => {
       await page.goto("/signin");
-      const emailInput = page.locator("#signin-email");
-      await expect.soft(emailInput).toBeVisible();
-      await emailInput.fill("   ");
-      await expect.soft(page).toHaveURL(/\/signin/);
+      await expect.soft(page.getByText(/Sign-in is not enabled on this deployment yet/)).toBeVisible();
+      await expect.soft(page.locator("#signin-email")).toHaveCount(0);
+      await expect.soft(page.getByRole("link", { name: "Skip and try the app" })).toBeVisible();
+      await page.goto("/signin/consent");
+      await expect.soft(page).toHaveURL(/\/signin$/);
     });
 
     await test.step("Server caps & blanks: /api/extract (8000 vs 8001) and /api/followup (2000 vs 2001)", async () => {

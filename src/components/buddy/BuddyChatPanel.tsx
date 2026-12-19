@@ -7,6 +7,14 @@ import { BuddyChatResponseSchema } from "@/ai/schemas";
 import { useBrief, useBriefs } from "@/engine/store/BriefProvider";
 import { newId } from "@/engine/store/briefCollection";
 import type { BuddyAction, BuddyMessage } from "@/engine/types";
+import { BuddyMascot } from "./BuddyMascot";
+import {
+  BUDDY_EMBODIMENTS,
+  BUDDY_EMBODIMENT_LABELS,
+  BUDDY_PERSONA,
+  DEFAULT_BUDDY_EMBODIMENT,
+  type BuddyEmbodiment,
+} from "./moods";
 import { projectBriefForBuddy } from "./projectBrief";
 
 const MAX_CHARS = 1000;
@@ -126,9 +134,19 @@ function ActionCard({
 export function BuddyChatPanel({
   onClose,
   fallbackTip,
+  embodiment = DEFAULT_BUDDY_EMBODIMENT,
+  onEmbodimentChange,
+  onBusyChange,
+  onChatError,
 }: {
   onClose: () => void;
   fallbackTip?: BuddyChatFallbackTip;
+  embodiment?: BuddyEmbodiment;
+  onEmbodimentChange?: (next: BuddyEmbodiment) => void;
+  /** True while a chat request is in flight (drives the "thinking" mood). */
+  onBusyChange?: (busy: boolean) => void;
+  /** Called when a chat request fails (drives the "alert" mood). */
+  onChatError?: () => void;
 }) {
   const { brief, dispatch } = useBrief();
   const { activeId } = useBriefs();
@@ -162,6 +180,15 @@ export function BuddyChatPanel({
 
   const hasContent = brief.points.length > 0;
   const loading = pending !== null;
+
+  useEffect(() => {
+    onBusyChange?.(loading);
+    return () => onBusyChange?.(false);
+  }, [loading, onBusyChange]);
+
+  useEffect(() => {
+    if (error) onChatError?.();
+  }, [error, onChatError]);
 
   const send = async () => {
     const message = draft.trim();
@@ -276,6 +303,32 @@ export function BuddyChatPanel({
           </Button>
         </div>
       </header>
+
+      {onEmbodimentChange ? (
+        <div
+          role="radiogroup"
+          aria-label={`Choose how ${BUDDY_PERSONA.name} looks`}
+          className="flex items-center gap-1 border-b border-border px-3 py-1"
+        >
+          <span className="pr-1 text-xs font-semibold text-muted-foreground">Look</span>
+          {BUDDY_EMBODIMENTS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={embodiment === id}
+              aria-label={BUDDY_EMBODIMENT_LABELS[id]}
+              title={BUDDY_EMBODIMENT_LABELS[id]}
+              onClick={() => onEmbodimentChange(id)}
+              className={`inline-flex size-11 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                embodiment === id ? "border-primary bg-accent" : "border-transparent hover:bg-elevated"
+              }`}
+            >
+              <BuddyMascot embodiment={id} mood="idle" className="size-7" />
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 select-text">
         {!hasContent ? (

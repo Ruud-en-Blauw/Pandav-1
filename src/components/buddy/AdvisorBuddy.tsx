@@ -9,8 +9,18 @@ const BuddyChatPanel = dynamic(
   () => import("./BuddyChatPanel").then((m) => m.BuddyChatPanel),
   { ssr: false }
 );
+import { useBrief } from "@/engine/store/BriefProvider";
 import { BuddyMascot, type BuddyMascotState } from "./BuddyMascot";
-import { BUDDY_ALLOWED_ROUTES, type BuddyRoute } from "./rules";
+import { BUDDY_PERSONA, resolveMood } from "./moods";
+import {
+  BUDDY_ALLOWED_ROUTES,
+  BUDDY_SIGNAL_EVENT,
+  isBuddySignalDetail,
+  selectBuddyQuip,
+  type BuddyQuip,
+  type BuddyQuipEvent,
+  type BuddyRoute,
+} from "./rules";
 import type { BuddyPosition } from "./storage";
 import { useAdvisorBuddy, type UseAdvisorBuddyOptions } from "./useAdvisorBuddy";
 
@@ -43,6 +53,9 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
   const resolvedPathname = pathname ?? routePathname ?? "";
   const {
     tip,
+    idleMs,
+    embodiment,
+    setEmbodiment,
     hydrated,
     muted,
     snoozed,
@@ -68,6 +81,17 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
     moved: boolean;
   } | null>(null);
   const [isHovered, setIsHovered] = useState(false);
+  const { brief } = useBrief();
+  const [chatBusy, setChatBusy] = useState(false);
+  const [chatFailed, setChatFailed] = useState(false);
+  const [signalMood, setSignalMood] = useState<"alert" | "celebrating" | null>(null);
+  const [tapCount, setTapCount] = useState(0);
+  const [tapHappy, setTapHappy] = useState(false);
+  const [quip, setQuip] = useState<BuddyQuip | null>(null);
+  const quipStateRef = useRef({ lastAt: 0, shown: 0, used: [] as string[] });
+  const prevClarityRef = useRef<number | null>(null);
+  const prefsGateRef = useRef({ muted, snoozed });
+  prefsGateRef.current = { muted, snoozed };
   const [chatOpen, setChatOpen] = useState(false);
   const chatOpenerRef = useRef<HTMLElement | null>(null);
 
@@ -135,6 +159,102 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
     return () => observer.disconnect();
   }, [tip, muted, snoozed, chatOpen, position, clampCurrent, setPosition]);
 
+  const onChatError = useCallback(() => setChatFailed(true), []);
+
+  const showQuip = useCallback(
+    (event: BuddyQuipEvent) => {
+      const gate = prefsGateRef.current;
+      const state = quipStateRef.current;
+      const now = Date.now();
+      const next = selectBuddyQuip({
+        event,
+        pathname: resolvedPathname,
+        now,
+        lastQuipAt: state.lastAt,
+        shownCount: state.shown,
+        usedIds: state.used,
+        prefs: { muted: gate.muted, snoozeUntil: gate.snoozed ? Number.MAX_SAFE_INTEGER : 0 },
+      });
+      if (!next) return;
+      state.lastAt = now;
+      state.shown += 1;
+      state.used.push(next.id);
+      setQuip(next);
+    },
+    [resolvedPathname]
+  );
+
+  // Greet once per route after a short pause (never on first paint).
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = window.setTimeout(() => showQuip("route"), 4_000);
+    return () => window.clearTimeout(timer);
+  }, [hydrated, resolvedPathname, showQuip]);
+
+  // Auto-hide a quip after a while.
+  useEffect(() => {
+    if (!quip) return;
+    const timer = window.setTimeout(() => setQuip(null), 9_000);
+    return () => window.clearTimeout(timer);
+  }, [quip]);
+
+  // Celebrate when clarity goes up.
+  useEffect(() => {
+    const prev = prevClarityRef.current;
+    prevClarityRef.current = brief.clarity;
+    if (prev === null || brief.clarity <= prev) return;
+    setSignalMood("celebrating");
+    showQuip("clarity_up");
+    const timer = window.setTimeout(() => setSignalMood(null), 2_800);
+    return () => window.clearTimeout(timer);
+  }, [brief.clarity, showQuip]);
+
+  // Alert / celebrate on app signals.
+  useEffect(() => {
+    let timer: number | null = null;
+    const onSignal = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail;
+      if (!isBuddySignalDetail(detail)) return;
+      if (detail.id === "extract_failed" || detail.id === "prompt_blocked") {
+        setSignalMood("alert");
+        if (detail.id === "extract_failed") showQuip("extract_failed");
+      } else if (detail.id === "handoff_ready") {
+        setSignalMood("celebrating");
+        showQuip("handoff_ready");
+      } else {
+        return;
+      }
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => setSignalMood(null), 3_500);
+    };
+    window.addEventListener(BUDDY_SIGNAL_EVENT, onSignal);
+    return () => {
+      window.removeEventListener(BUDDY_SIGNAL_EVENT, onSignal);
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [showQuip]);
+
+  // Alert fades after a few seconds.
+  useEffect(() => {
+    if (!chatFailed) return;
+    const timer = window.setTimeout(() => setChatFailed(false), 3_500);
+    return () => window.clearTimeout(timer);
+  }, [chatFailed]);
+
+  useEffect(() => {
+    if (!tapHappy) return;
+    const timer = window.setTimeout(() => setTapHappy(false), 1_800);
+    return () => window.clearTimeout(timer);
+  }, [tapHappy]);
+
+  // Waking from sleepy: say hi once.
+  const wasSleepyRef = useRef(false);
+  useEffect(() => {
+    const sleepy = idleMs >= 60_000;
+    if (wasSleepyRef.current && !sleepy) showQuip("wake");
+    wasSleepyRef.current = sleepy;
+  }, [idleMs, showQuip]);
+
   if (!hydrated || !BUDDY_ALLOWED_ROUTES.includes(resolvedPathname as BuddyRoute)) {
     return null;
   }
@@ -180,6 +300,10 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     dragRef.current = null;
+    if (!drag.moved) {
+      setTapCount((n) => n + 1);
+      setTapHappy(true);
+    }
     try {
       containerRef.current?.releasePointerCapture(e.pointerId);
     } catch {
@@ -222,6 +346,15 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
       ? "talking"
       : "idle";
 
+  const mood = resolveMood({
+    alert: chatFailed || signalMood === "alert",
+    thinking: chatBusy,
+    celebrating: signalMood === "celebrating",
+    happy: tapHappy || Boolean(tip && !muted && !snoozed),
+    hovered: isHovered,
+    idleMs,
+  });
+
   const positionStyle: React.CSSProperties | undefined = position
     ? { left: `${position.x}px`, top: `${position.y}px`, right: "auto", bottom: "auto" }
     : undefined;
@@ -251,10 +384,31 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
           : "glass-thick fixed bottom-20 right-4 z-30 flex min-h-11 cursor-grab touch-none select-none items-center gap-2 rounded-full px-3 py-1.5 text-card-foreground transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing motion-reduce:transition-none sm:bottom-4"
       }
     >
+      {quip && !showTipCard && !muted && !snoozed && !chatOpen ? (
+        <div
+          data-buddy-quip=""
+          className={`buddy-bubble absolute right-0 flex max-w-[min(18rem,calc(100vw-2rem))] items-start gap-1 rounded-2xl border border-border bg-card py-1.5 pl-3 pr-1 text-sm text-card-foreground shadow-md ${
+            position && position.y < 120 ? "top-full mt-2" : "bottom-full mb-2"
+          }`}
+        >
+          <p className="py-1.5 leading-snug">
+            <span className="font-semibold">{BUDDY_PERSONA.name}: </span>
+            {quip.text}
+          </p>
+          <button
+            type="button"
+            aria-label={`Dismiss ${BUDDY_PERSONA.name}'s note`}
+            onClick={() => setQuip(null)}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+      ) : null}
       {showTipCard && tip ? (
         <div className="space-y-2">
           <div className="flex items-start gap-2.5">
-            <BuddyMascot state={mascotState} className="shrink-0" />
+            <BuddyMascot state={mascotState} mood={mood} embodiment={embodiment} tap={tapCount} className="shrink-0" />
             <div className="min-w-0 flex-1 space-y-1">
               <p className="font-sub text-base font-semibold leading-snug text-foreground">
                 {tip.title}
@@ -316,7 +470,15 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
         </div>
       ) : (
         <>
-          <BuddyMascot state={mascotState} muted={muted || snoozed} className="h-7 w-7 shrink-0" />
+          <BuddyMascot
+            state={mascotState}
+            mood={mood}
+            embodiment={embodiment}
+            muted={muted || snoozed}
+            float
+            tap={tapCount}
+            className="h-7 w-7 shrink-0"
+          />
           <Button type="button" variant="outline" size="sm" data-buddy-chat-open="" onClick={openChat}>
             Chat
           </Button>
@@ -345,6 +507,10 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
       <BuddyChatPanel
         onClose={closeChat}
         fallbackTip={tip ? { title: tip.title, body: tip.body } : null}
+        embodiment={embodiment}
+        onEmbodimentChange={setEmbodiment}
+        onBusyChange={setChatBusy}
+        onChatError={onChatError}
       />
     ) : null}
     </>

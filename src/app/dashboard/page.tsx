@@ -6,5 +6,9 @@ export const metadata = {
 };
 
 export default function DashboardPage() {
-  return <DashboardView />;
+  return (
+    <div data-tour="dashboard-list">
+      <DashboardView />
+    </div>
+  );
 }

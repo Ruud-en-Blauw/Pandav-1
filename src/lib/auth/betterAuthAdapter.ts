@@ -1,5 +1,5 @@
 import { initialsFrom } from "./authjsAdapter";
-import { SessionSchema, type AuthAdapter, type AuthProviderId, type Session } from "./types";
+import { SessionSchema, type AuthAdapter, type AuthProviderId, type Session, type SignInResult } from "./types";
 
 /**
  * Better Auth REST client adapter. Active when NEXT_PUBLIC_AUTH_MODE=better-auth.
@@ -7,6 +7,11 @@ import { SessionSchema, type AuthAdapter, type AuthProviderId, type Session } fr
  */
 const BASE = "/api/auth";
 
+function parseProvider(v: unknown): AuthProviderId {
+  return v === "google" || v === "github" ? v : "google";
+}
+
+/** Provider comes from the session account when present; falls back to google. */
 export function mapBetterAuthSession(input: unknown): Session | null {
   if (typeof input !== "object" || input === null) return null;
   const user = (input as { user?: unknown }).user;
@@ -26,12 +31,19 @@ export function mapBetterAuthSession(input: unknown): Session | null {
       image: typeof u.image === "string" && u.image ? u.image : undefined,
       initials: initialsFrom(name || email),
     },
-    provider: "google" as AuthProviderId,
+    provider: parseProvider(providerHint(input)),
     mode: "better-auth" as const,
   };
 
   const result = SessionSchema.safeParse(candidate);
   return result.success ? result.data : null;
+}
+
+function providerHint(input: unknown): unknown {
+  const o = input as { account?: { providerId?: unknown; provider?: unknown }; session?: { provider?: unknown; providerId?: unknown }; provider?: unknown };
+  return (
+    o.account?.providerId ?? o.account?.provider ?? o.session?.providerId ?? o.session?.provider ?? o.provider
+  );
 }
 
 let current: Session | null = null;
@@ -71,19 +83,23 @@ export const betterAuthAdapter: AuthAdapter = {
       emit(null);
     }
   },
-  async signIn(provider, opts) {
-    if (provider === "email") return;
+  async signIn(provider, opts): Promise<SignInResult> {
+    if (provider === "email") return { ok: false, error: "not_configured" };
     const callbackURL = opts?.callbackUrl ?? "/intake";
-    const res = await fetch(`${BASE}/sign-in/social`, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ provider, callbackURL }),
-    });
-    if (!res.ok) return;
-    const data = (await res.json().catch(() => null)) as { url?: unknown } | null;
-    if (typeof data?.url === "string" && typeof window !== "undefined") {
-      window.location.assign(data.url);
+    try {
+      const res = await fetch(`${BASE}/sign-in/social`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ provider, callbackURL }),
+      });
+      if (!res.ok) return { ok: false, error: "failed" };
+      const data = (await res.json().catch(() => null)) as { url?: unknown } | null;
+      if (typeof data?.url !== "string") return { ok: false, error: "failed" };
+      if (typeof window !== "undefined") window.location.assign(data.url);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "failed" };
     }
   },
   async signOut(opts) {

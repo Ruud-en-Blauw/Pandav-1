@@ -4,7 +4,7 @@ import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { authjsAdapter } from "./authjsAdapter";
 import { betterAuthAdapter } from "./betterAuthAdapter";
-import { demoAdapter } from "./demoAdapter";
+import { localAdapter } from "./localAdapter";
 import type {
   AuthAdapter,
   AuthMode,
@@ -12,6 +12,7 @@ import type {
   AuthProviderInfo,
   Session,
   SignInOptions,
+  SignInResult,
   SignOutOptions,
 } from "./types";
 
@@ -24,16 +25,30 @@ export type AuthValue = {
   status: AuthStatus;
   mode: AuthMode;
   providers: AuthProviderInfo[];
-  signIn: (provider: AuthProviderId, opts?: SignInOptions) => Promise<void>;
+  signIn: (provider: AuthProviderId, opts?: SignInOptions) => Promise<SignInResult>;
   signOut: (opts?: SignOutOptions) => Promise<void>;
 };
 
-/** Better Auth or Auth.js when NEXT_PUBLIC_AUTH_MODE is set. Everything else is the simulated demo. */
+/** Better Auth or Auth.js when NEXT_PUBLIC_AUTH_MODE says so. Everything else is local (no accounts). */
 export function getAuthAdapter(): AuthAdapter {
   const mode = process.env.NEXT_PUBLIC_AUTH_MODE;
   if (mode === "better-auth") return betterAuthAdapter;
   if (mode === "authjs") return authjsAdapter;
-  return demoAdapter;
+  return localAdapter;
+}
+
+/** Keys the retired simulated sign-in wrote. Wiped once on load. */
+const STALE_DEMO_KEYS = ["briefready:demo-identity"] as const;
+
+function wipeStaleDemoIdentity(): void {
+  if (typeof window === "undefined") return;
+  for (const kind of ["sessionStorage", "localStorage"] as const) {
+    try {
+      for (const key of STALE_DEMO_KEYS) window[kind].removeItem(key);
+    } catch {
+      // Storage unavailable: nothing to wipe.
+    }
+  }
 }
 
 // Tracks whether the first refresh of an adapter finished (authjs needs a network round trip).
@@ -66,11 +81,12 @@ function useAuthState(): AuthValue {
   // Server and hydration snapshot is false, so first paint is always "loading".
   const ready = useSyncExternalStore(
     subscribeLoaded,
-    () => loaded.has(adapter) || adapter.mode === "demo",
+    () => loaded.has(adapter) || adapter.mode === "local",
     () => false,
   );
 
   useEffect(() => {
+    wipeStaleDemoIdentity();
     ensureLoaded(adapter);
   }, [adapter]);
 
@@ -99,12 +115,12 @@ export function useAuth(): AuthValue {
 }
 
 /**
- * Demo mode: always renders children (never blocks).
+ * Local mode: always renders children (never blocks).
  * Auth.js mode: shows a sign-in prompt when unauthenticated.
  */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { mode, status } = useAuth();
-  if (mode === "demo" || status === "authenticated") return <>{children}</>;
+  if (mode === "local" || status === "authenticated") return <>{children}</>;
   if (status === "loading") return null;
   return (
     <div role="region" aria-label="Sign in required" className="mx-auto flex max-w-md flex-col gap-4 rounded-2xl bg-card p-6 text-foreground">

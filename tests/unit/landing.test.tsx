@@ -134,7 +134,7 @@ describe("Landing page", () => {
     expect(within(privacy).getByText("No database.")).toBeTruthy();
     expect(within(privacy).getByText("No accounts needed to try it.")).toBeTruthy();
     expect(within(privacy).getByText("Request text never logged.")).toBeTruthy();
-    expect(within(privacy).getByText("Demo sign-in is simulated. Nothing is sent.")).toBeTruthy();
+    expect(within(privacy).queryByText(/sign-in is simulated/i)).toBeNull();
   });
 
   it("renders landmarks: header, main, footer and labelled sections", () => {
