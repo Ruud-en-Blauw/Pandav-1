@@ -20,7 +20,7 @@ function question(id: string, pointId: string, text: string): Question {
 
 function brief(points: Point[], questions: Question[] = []): Brief {
   return {
-    version: 1, request: "Search", intake: { who: "", action: "", byWhen: "" },
+    version: 2, buddyChat: [], request: "Search", intake: { who: "", action: "", byWhen: "" },
     points, questions, clientQuestions: [], team: [], tasks: [], clarity: 0,
     readback: { status: "draft", corrections: [] },
     createdAt: "2026-12-10T09:00:00Z", updatedAt: "2026-12-10T09:00:00Z",

@@ -8,28 +8,31 @@ import { GET as health } from "@/app/api/health/route";
 import * as ai from "@/ai/schemas";
 import type { Brief } from "@/engine/types";
 import { BriefSchema, PointSchema } from "@/engine/schemas";
+import { migrateBrief } from "@/engine/validate";
 import {
   ApiErrorSchema, ExtractRequestSchema, FollowupResponseSchema,
   HealthResponseSchema, QuestionResponseSchema, TeamSplitRequestSchema,
 } from "@/engine/api";
 
-it("mirrors the complete v1 brief and shares the point schema with the provider", () => {
+it("mirrors the complete v2 brief and shares the point schema with the provider", () => {
   expectTypeOf<z.output<typeof BriefSchema>>().toMatchTypeOf<Brief>();
   expectTypeOf<Brief>().toMatchTypeOf<z.output<typeof BriefSchema>>();
   expect(ai.PointSchema).toBe(PointSchema);
-  expect(BriefSchema.parse(bakery)).toEqual(bakery);
-  expect(BriefSchema.safeParse({ ...bakery, request: "", points: [], clarity: 0 }).success).toBe(true);
+  const bakeryV2 = migrateBrief(bakery)!;
+  expect(BriefSchema.parse(bakeryV2)).toEqual(bakeryV2);
+  expect(BriefSchema.safeParse({ ...bakeryV2, request: "", points: [], clarity: 0 }).success).toBe(true);
 });
 
 it("rejects unsupported versions, invalid data and incomplete saved intake", () => {
+  const bakeryV2 = migrateBrief(bakery)!;
   const member = { id: "M1", name: "Sam", skills: [], hoursPerWeek: Infinity };
   for (const patch of [
-    { version: 2 }, { clarity: NaN }, { clarity: -0.1 }, { clarity: 1.1 },
+    { version: 1 }, { version: 3 }, { clarity: NaN }, { clarity: -0.1 }, { clarity: 1.1 },
     { readback: { status: "maybe", corrections: [] } }, { intake: { who: "Sam" } },
-    { points: [{ ...bakery.points[0], status: "deferred" }] }, { team: [member] },
+    { points: [{ ...bakeryV2.points[0], status: "deferred" }] }, { team: [member] },
     { tasks: [{ id: "T1" }] }, { questions: [null] },
   ]) {
-    expect(BriefSchema.safeParse({ ...bakery, ...patch }).success).toBe(false);
+    expect(BriefSchema.safeParse({ ...bakeryV2, ...patch }).success).toBe(false);
   }
 });
 

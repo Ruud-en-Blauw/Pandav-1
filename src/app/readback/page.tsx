@@ -1,14 +1,13 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { Check, CheckCircle2, Copy, Download, Link2, MessageSquareWarning, Send } from "lucide-react";
+import { Check, CheckCircle2, Copy, Download, MessageSquareWarning, Send } from "lucide-react";
 import { exportView } from "@/engine";
 import { useBrief } from "@/engine/store/BriefProvider";
 import type { Mode, Point } from "@/engine/types";
 import { ModeSegmentedControl } from "@/components/feedback/ModeTag";
 import { Quote } from "@/components/feedback/Quote";
 import { StatusChip } from "@/components/feedback/StatusChip";
-import { UnderConstruction } from "@/components/wip/UnderConstruction";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -28,7 +27,6 @@ export default function ReadbackPage() {
   const { show } = useToast();
   const [verifiedIds, setVerifiedIds] = useState<string[]>([]);
   const [editingFixId, setEditingFixId] = useState<string | null>(null);
-  const [showLiveLink, setShowLiveLink] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
 
   const grouped = useMemo(() => {
@@ -154,7 +152,7 @@ export default function ReadbackPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="primary" onClick={handleExportHtml}>
+          <Button type="button" variant="outline" onClick={handleExportHtml}>
             <Download aria-hidden="true" className="size-4" />
             Export HTML
           </Button>
@@ -166,34 +164,8 @@ export default function ReadbackPage() {
             )}
             {copiedSummary ? "Copied summary" : "Copy summary"}
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            aria-expanded={showLiveLink}
-            onClick={() => setShowLiveLink((prev) => !prev)}
-          >
-            <Link2 aria-hidden="true" className="size-4" />
-            Share live link
-          </Button>
         </div>
       </header>
-
-      {showLiveLink ? (
-        <UnderConstruction
-          feature="client-link"
-          onTry={async () => {
-            try {
-              const res = await fetch("/api/client-link", { method: "POST" });
-              const payload = (await res.json().catch(() => null)) as {
-                message?: string;
-              } | null;
-              show(payload?.message ?? "Client live link is planned for Round 3.");
-            } catch {
-              show("Client live link is planned for Round 3.");
-            }
-          }}
-        />
-      ) : null}
 
       <Card className="space-y-3 rounded-xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -313,9 +285,15 @@ function ReadbackLine({
   const isMissing = point.status === "missing";
   const quote = !isMissing ? point.evidence?.quote ?? "" : "";
 
+  const [fixError, setFixError] = useState("");
+
   const submitFix = (event: FormEvent) => {
     event.preventDefault();
-    if (!draftFix.trim()) return;
+    if (!draftFix.trim()) {
+      setFixError(`Describe what should change for ${point.id}, or cancel.`);
+      return;
+    }
+    setFixError("");
     onSaveFix(draftFix.trim());
   };
 
@@ -343,7 +321,7 @@ function ReadbackLine({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
-            variant={checked ? "primary" : "outline"}
+            variant={checked ? "secondary" : "outline"}
             size="sm"
             aria-pressed={checked}
             onClick={onLooksRight}
@@ -389,11 +367,21 @@ function ReadbackLine({
             id={`fix-${point.id}`}
             maxLength={1000}
             value={draftFix}
-            onChange={(e) => setDraftFix(e.target.value)}
+            onChange={(e) => {
+              setDraftFix(e.target.value);
+              if (fixError) setFixError("");
+            }}
+            aria-invalid={fixError ? true : undefined}
+            aria-describedby={fixError ? `fix-${point.id}-error` : undefined}
             placeholder="Describe what needs correcting..."
           />
+          {fixError ? (
+            <p id={`fix-${point.id}-error`} role="alert" className="font-sans text-sm text-destructive">
+              {fixError}
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary" size="sm">
+            <Button type="submit" variant="secondary" size="sm">
               Save fix
             </Button>
             <Button type="button" variant="ghost" size="sm" onClick={onCancelFix}>

@@ -15,13 +15,14 @@ import React, {
 import bakery from "../../../fixtures/mockBriefs/bakery.json";
 import type { Action } from "../reducer";
 import type { Brief } from "../types";
+import { validateBrief } from "../validate";
 import {
   EMPTY_COLLECTION,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
+  STORAGE_KEY_V3,
   collectionReducer,
   createEmptyBrief,
-  isValidBrief,
   loadCollection,
   makeEntry,
   newId,
@@ -34,12 +35,10 @@ import {
 
 /** Legacy key, kept exported for callers that seed v1 data (it is migrated on load). */
 export const STORAGE_KEY = STORAGE_KEY_V1;
-export { STORAGE_KEY_V2 };
+export { STORAGE_KEY_V2, STORAGE_KEY_V3 };
 
 /** The bakery request used for "Try the sample request". */
-export const SAMPLE_BRIEF: Brief = isValidBrief(bakery)
-  ? (bakery as unknown as Brief)
-  : createEmptyBrief();
+export const SAMPLE_BRIEF: Brief = validateBrief(bakery) ?? createEmptyBrief();
 
 export type SaveStatus =
   | "Loading"
@@ -87,7 +86,7 @@ const BriefsContext = createContext<BriefsContextValue | null>(null);
 function initialCollection(initialBrief?: Brief): BriefCollection {
   if (!initialBrief) return EMPTY_COLLECTION;
   const entry = makeEntry(initialBrief);
-  return { version: 2, activeId: entry.id, briefs: { [entry.id]: entry } };
+  return { version: 3, activeId: entry.id, briefs: { [entry.id]: entry } };
 }
 
 function downloadBackup(filename: string, data: string) {
@@ -120,6 +119,7 @@ export function BriefProvider({
   const lastSaved = useRef<BriefCollection | null>(collection);
   const pending = useRef<BriefCollection | null>(null);
   const timerRef = useRef<number | null>(null);
+  const needsMigrationFlushRef = useRef(false);
 
   const clearPendingTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -143,10 +143,11 @@ export function BriefProvider({
     pending.current = null;
     try {
       const res = saveCollectionDetailed(window.localStorage, latest, {
-        expected, removeV1: expected.v1 !== null,
+        expected, removeV1: false,
       });
       if (res.ok) {
-        snapshot.current = { v2: JSON.stringify(latest), v1: null };
+        snapshot.current = { v3: res.serialized, v2: expected.v2, v1: expected.v1 };
+        needsMigrationFlushRef.current = false;
         lastSaved.current = latest;
         setSaveStatus("Saved");
         setWarning("");
@@ -201,7 +202,12 @@ export function BriefProvider({
     try {
       const res = saveCollectionDetailed(window.localStorage, latest, { force: true });
       if (res.ok) {
-        snapshot.current = { v2: JSON.stringify(latest), v1: null };
+        snapshot.current = {
+          v3: res.serialized,
+          v2: snapshot.current?.v2 ?? null,
+          v1: snapshot.current?.v1 ?? null,
+        };
+        needsMigrationFlushRef.current = false;
         lastSaved.current = latest;
         pending.current = null;
         setSaveStatus("Saved");
@@ -230,12 +236,13 @@ export function BriefProvider({
         lastSaved.current = result.migrated ? null : result.collection;
       }
       snapshot.current = result.snapshot;
+      if (result.migrated) needsMigrationFlushRef.current = true;
       if (!result.snapshot) {
         setRecovery(result.recovery);
         pause("Unsaved", result.corrupt
           ? "Some saved data could not be read. The original is untouched. Changes are not saved."
           : unavailable);
-      } else if (result.snapshot.v2 !== null || !result.migrated) {
+      } else if (!result.migrated) {
         setSaveStatus("Saved");
       }
     } catch {
@@ -247,8 +254,9 @@ export function BriefProvider({
       const expected = snapshot.current;
       if (!expected) return;
       if (event.key === null ||
-        (event.key === STORAGE_KEY_V2 && event.newValue !== expected.v2) ||
-        (event.key === STORAGE_KEY_V1 && expected.v2 === null && event.newValue !== expected.v1)) {
+        (event.key === STORAGE_KEY_V3 && event.newValue !== expected.v3) ||
+        (event.key === STORAGE_KEY_V2 && expected.v3 === null && event.newValue !== expected.v2) ||
+        (event.key === STORAGE_KEY_V1 && expected.v3 === null && expected.v2 === null && event.newValue !== expected.v1)) {
         pause("Conflict", "Saved briefs changed in another tab. Reload from storage or keep your local changes.");
       }
     }
@@ -265,7 +273,7 @@ export function BriefProvider({
     if (!hydrated || !snapshot.current || lastSaved.current === collection) return;
     pending.current = collection;
     setSaveStatus("Saving");
-    if (snapshot.current.v1 !== null) {
+    if (needsMigrationFlushRef.current) {
       flush();
       return;
     }
@@ -415,16 +423,16 @@ export function BriefProvider({
             {(saveStatus === "Storage full" || saveStatus === "Conflict" || active || recovery !== undefined) && (
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 {saveStatus === "Storage full" && (
-                  <button type="button" className="min-h-11 underline" onClick={retrySave}>
+                  <button type="button" className="min-h-11 rounded-md px-1 underline transition-transform hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:active:scale-100" onClick={retrySave}>
                     Retry
                   </button>
                 )}
                 {saveStatus === "Conflict" && (
                   <>
-                    <button type="button" className="min-h-11 underline" onClick={reloadFromStorage}>
+                    <button type="button" className="min-h-11 rounded-md px-1 underline transition-transform hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:active:scale-100" onClick={reloadFromStorage}>
                       Reload
                     </button>
-                    <button type="button" className="min-h-11 underline" onClick={forceSaveLocal}>
+                    <button type="button" className="min-h-11 rounded-md px-1 underline transition-transform hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:active:scale-100" onClick={forceSaveLocal}>
                       Keep local
                     </button>
                   </>
@@ -433,13 +441,13 @@ export function BriefProvider({
                   <span>Backups can contain private information.</span>
                 )}
                 {active && (
-                  <button type="button" className="min-h-11 underline"
+                  <button type="button" className="min-h-11 rounded-md px-1 underline transition-transform hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:active:scale-100"
                     onClick={() => downloadBackup("brief.json", JSON.stringify(brief))}>
                     Download current brief
                   </button>
                 )}
                 {recovery !== undefined && (
-                  <button type="button" className="min-h-11 underline"
+                  <button type="button" className="min-h-11 rounded-md px-1 underline transition-transform hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:active:scale-100"
                     onClick={() => downloadBackup("briefready-recovery.json", recovery)}>
                     Download original saved data
                   </button>

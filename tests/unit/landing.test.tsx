@@ -79,7 +79,7 @@ describe("Landing page", () => {
     render(<Home />);
     const headings = screen.getAllByRole("heading", { level: 1 });
     expect(headings).toHaveLength(1);
-    expect(headings[0].textContent).toBe("Client requests in. Buildable briefs out.");
+    expect(headings[0].textContent).toBe("Turn a messy client request into a project brief");
   });
 
   it("links Try the demo to /intake and Sign in to /signin in the nav", () => {
@@ -89,16 +89,40 @@ describe("Landing page", () => {
     expect(nav.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/signin");
   });
 
-  it("lists the four loop steps in #how", () => {
+  it("has one primary CTA to /intake and the trust line", () => {
+    render(<Home />);
+    const ctas = screen.getAllByRole("link", { name: "Create a brief" });
+    expect(ctas.length).toBeGreaterThanOrEqual(1);
+    for (const cta of ctas) expect(cta.getAttribute("href")).toBe("/intake");
+    expect(screen.getByText("No account needed. Your text stays in your browser.")).toBeTruthy();
+  });
+
+  it("gives the decorative demo an accessible text equivalent", () => {
+    const { container } = render(<Home />);
+    const hidden = container.querySelector('[aria-hidden="true"] .demo-row');
+    expect(hidden).not.toBeNull();
+    expect(screen.getByText(/Launch date: Missing/)).toBeTruthy();
+  });
+
+  it("lists the four outputs and the Round 3 features", () => {
+    render(<Home />);
+    for (const name of ["Project brief", "Client questions", "Team plan", "AI hand-off files"]) {
+      expect(screen.getByRole("heading", { level: 3, name })).toBeTruthy();
+    }
+    for (const name of ["Buddy chat", "Token estimator", "Team capacity"]) {
+      expect(screen.getByRole("heading", { level: 3, name })).toBeTruthy();
+    }
+  });
+
+  it("lists the three loop steps in #how", () => {
     const { container } = render(<Home />);
     const how = container.querySelector("#how") as HTMLElement;
     expect(how).not.toBeNull();
     const steps = within(how).getAllByRole("listitem");
-    expect(steps).toHaveLength(4);
+    expect(steps).toHaveLength(3);
     expect(steps.map((step) => step.querySelector("h3")?.textContent)).toEqual([
       "Paste the request",
-      "Review",
-      "Ask",
+      "Review the evidence",
       "Hand off",
     ]);
   });
@@ -118,6 +142,6 @@ describe("Landing page", () => {
     expect(screen.getByRole("banner")).toBeTruthy();
     expect(screen.getByRole("main")).toBeTruthy();
     expect(screen.getByRole("contentinfo")).toBeTruthy();
-    expect(screen.getByRole("region", { name: "From request to brief in four steps." })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "From request to brief in three steps." })).toBeTruthy();
   });
 });

@@ -110,6 +110,8 @@ async function checkRateLimit(
           ["INCR", key],
           ["EXPIRE", key, "120", "NX"],
         ]),
+        // Never let a slow Upstash stall every /api request.
+        signal: AbortSignal.timeout(500),
       });
 
       if (res.ok) {
@@ -153,6 +155,17 @@ async function checkRateLimit(
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  // Internal pages: a real 404 status in production (the page also calls notFound()).
+  if (
+    (pathname === "/dev" || pathname.startsWith("/dev/")) &&
+    process.env.NODE_ENV === "production" &&
+    process.env.NEXT_PUBLIC_APP_ENV !== "development"
+  ) {
+    const url = req.nextUrl.clone();
+    url.pathname = "/__not-found__";
+    return applySecurityHeaders(NextResponse.rewrite(url, { status: 404 }));
+  }
 
   if (pathname.startsWith("/api/")) {
     const contentLength = Number(req.headers.get("content-length") ?? "0");

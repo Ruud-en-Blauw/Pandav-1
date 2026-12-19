@@ -41,7 +41,7 @@ test.describe("flow-breaker", () => {
       await extractBtn.dblclick();
 
       await page.waitForTimeout(1500);
-      const stored = await page.evaluate(() => localStorage.getItem("briefready:v2"));
+      const stored = await page.evaluate(() => localStorage.getItem("briefready:v3"));
       expect.soft(stored).toBeTruthy();
       if (stored) {
         const parsed = JSON.parse(stored);
@@ -68,7 +68,7 @@ test.describe("flow-breaker", () => {
           await submitBtn.dblclick();
           await page.waitForTimeout(1000);
           const stored = await page.evaluate(() =>
-            localStorage.getItem("briefready:v2")
+            localStorage.getItem("briefready:v3")
           );
           if (stored) {
             const parsed = JSON.parse(stored);
@@ -115,7 +115,7 @@ test.describe("flow-breaker", () => {
         });
         window.dispatchEvent(
           new StorageEvent("storage", {
-            key: "briefready:v2",
+            key: "briefready:v3",
             newValue: other,
           })
         );

@@ -49,7 +49,7 @@ export function HighlightSpan({
       tabIndex={interactive ? 0 : undefined}
       onClick={interactive ? () => onSelect?.(pointId) : undefined}
       onKeyDown={interactive ? onKeyDown : undefined}
-      className={`group relative rounded-sm px-0.5 text-foreground underline decoration-2 underline-offset-4 transition-colors duration-200 ease-out motion-reduce:transition-none ${
+      className={`group relative rounded-sm px-0.5 after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] text-foreground underline decoration-2 underline-offset-4 transition-colors duration-200 ease-out motion-reduce:transition-none ${
         MARK_CLASS[status]
       } ${interactive ? "cursor-pointer" : ""} ${
         focused ? "bg-primary text-primary-foreground" : ""

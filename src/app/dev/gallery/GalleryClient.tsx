@@ -29,7 +29,6 @@ import { ModeSegmentedControl, ModeTag } from "@/components/feedback/ModeTag";
 import { Quote } from "@/components/feedback/Quote";
 import { RequestHighlights } from "@/components/feedback/RequestHighlights";
 import { StatusChip } from "@/components/feedback/StatusChip";
-import { UnderConstruction } from "@/components/wip/UnderConstruction";
 
 const SAMPLE_REQUEST =
   "We need an online ordering page for Rosie's Bakery before Easter, maybe with a warm feel and fast delivery.";
@@ -290,26 +289,6 @@ export function GalleryClient() {
             <ErrorState code="AI_TIMEOUT" onRetry={() => show("Retrying...")} />
             <ErrorState code="AI_INVALID" onRetry={() => show("Retrying...")} />
           </Card>
-        </div>
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="font-sub text-xl font-semibold text-foreground">
-          Under Construction (Round 3 WIP)
-        </h2>
-        <div className="grid gap-6 lg:grid-cols-3">
-          <UnderConstruction
-            feature="scope-check"
-            onTry={() => show("Scope Creep Check is planned for Round 3.")}
-          />
-          <UnderConstruction
-            feature="client-link"
-            onTry={() => show("Client live link is planned for Round 3.")}
-          />
-          <UnderConstruction
-            feature="intake-import"
-            onTry={() => show("Voice & chat intake import is planned for Round 3.")}
-          />
         </div>
       </section>
     </main>

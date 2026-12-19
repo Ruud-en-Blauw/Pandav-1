@@ -1,9 +1,15 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { z } from "zod";
 import {
   EXTRACTION_TEMPERATURE,
   extractionSystemPrompt,
   formatExtractionInput,
 } from "./prompts/extract";
+import {
+  BUDDY_CHAT_TEMPERATURE,
+  buddyChatSystemPrompt,
+  formatBuddyChatInput,
+} from "./prompts/buddyChat";
 import {
   FOLLOWUP_TEMPERATURE,
   followupSystemPrompt,
@@ -20,6 +26,9 @@ import {
   teamSplitSystemPrompt,
 } from "./prompts/teamSplit";
 import {
+  type BuddyChatModelResponse,
+  BuddyChatModelResponseSchema,
+  type BuddyChatRequest,
   type ExtractRequest,
   type ExtractResponse,
   ExtractResponseSchema,
@@ -41,6 +50,7 @@ export interface CompleteOptions<T> {
   schema: z.ZodType<T>;
   temperature?: number;
   timeoutMs?: number;
+  maxTokens?: number;
 }
 
 export interface AiProvider {
@@ -49,7 +59,11 @@ export interface AiProvider {
   question(input: QuestionRequest): Promise<QuestionResponse>;
   followup(input: FollowupRequest): Promise<FollowupResponse>;
   teamSplit(input: TeamSplitRequest): Promise<TeamSplitResponse>;
+  buddyChat(input: BuddyChatRequest): Promise<BuddyChatModelResponse>;
 }
+
+/** Request-scoped abort signal so an aborted request cancels the upstream fetch. */
+export const aiSignalStore = new AsyncLocalStorage<AbortSignal>();
 
 export class AiTimeoutError extends Error {
   constructor(message = "AI request timed out") {
@@ -105,9 +119,16 @@ async function callUpstreamJson(params: {
   user: string;
   temperature: number;
   timeoutMs: number;
+  maxTokens?: number;
 }): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), params.timeoutMs);
+  const requestSignal = aiSignalStore.getStore();
+  const onRequestAbort = () => controller.abort();
+  if (requestSignal) {
+    if (requestSignal.aborted) controller.abort();
+    else requestSignal.addEventListener("abort", onRequestAbort, { once: true });
+  }
 
   try {
     let url: string;
@@ -124,7 +145,7 @@ async function callUpstreamJson(params: {
       };
       body = {
         model: params.model,
-        max_tokens: 4096,
+        max_tokens: params.maxTokens ?? 4096,
         temperature: params.temperature,
         system: params.system,
         messages: [{ role: "user", content: params.user }],
@@ -133,13 +154,14 @@ async function callUpstreamJson(params: {
       const base =
         process.env.AI_BASE_URL ??
         "https://generativelanguage.googleapis.com/v1beta";
-      url = `${base}/models/${encodeURIComponent(params.model)}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
-      headers = { "content-type": "application/json" };
+      url = `${base}/models/${encodeURIComponent(params.model)}:generateContent`;
+      headers = { "content-type": "application/json", "x-goog-api-key": params.apiKey };
       body = {
         systemInstruction: { parts: [{ text: params.system }] },
         contents: [{ role: "user", parts: [{ text: params.user }] }],
         generationConfig: {
           temperature: params.temperature,
+          ...(params.maxTokens ? { maxOutputTokens: params.maxTokens } : {}),
           responseMimeType: "application/json",
         },
       };
@@ -155,6 +177,7 @@ async function callUpstreamJson(params: {
       body = {
         model: params.model,
         temperature: params.temperature,
+        ...(params.maxTokens ? { max_tokens: params.maxTokens } : {}),
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: params.system },
@@ -212,6 +235,7 @@ async function callUpstreamJson(params: {
     throw err;
   } finally {
     clearTimeout(timer);
+    requestSignal?.removeEventListener("abort", onRequestAbort);
   }
 }
 
@@ -293,6 +317,7 @@ function createFetchProvider(providerName: string): AiProvider {
             user: userPrompt,
             temperature: options.temperature ?? 0.2,
             timeoutMs,
+            maxTokens: options.maxTokens,
           }),
         options
       );
@@ -331,6 +356,16 @@ function createFetchProvider(providerName: string): AiProvider {
         user: formatTeamSplitInput(input),
         schema: TeamSplitResponseSchema,
         temperature: TEAM_SPLIT_TEMPERATURE,
+      });
+    },
+
+    buddyChat(input: BuddyChatRequest): Promise<BuddyChatModelResponse> {
+      return provider.complete({
+        system: buddyChatSystemPrompt,
+        user: formatBuddyChatInput(input),
+        schema: BuddyChatModelResponseSchema,
+        temperature: BUDDY_CHAT_TEMPERATURE,
+        maxTokens: 1024,
       });
     },
   };

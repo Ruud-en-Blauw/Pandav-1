@@ -14,12 +14,55 @@ export function followUpDepth(questions: Question[], pointId: string): number {
   return depth;
 }
 
+export type MigrateBriefOptions = {
+  untrustedImport?: boolean;
+};
+
+/** Migrate a v1 or v2 brief payload to v2, stripping derived schedule and untrusted pending actions. */
+export function migrateBrief(raw: unknown, options: MigrateBriefOptions = {}): Brief | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const record = raw as Record<string, unknown>;
+  if (record.version !== 1 && record.version !== 2) return null;
+
+  const { schedule: _derivedSchedule, ...rest } = record;
+  void _derivedSchedule;
+
+  const rawChat = Array.isArray(rest.buddyChat) ? rest.buddyChat : [];
+  const buddyChat = options.untrustedImport
+    ? rawChat.map((msg) => {
+        if (!msg || typeof msg !== "object" || Array.isArray(msg)) return msg;
+        const m = msg as Record<string, unknown>;
+        if (!Array.isArray(m.suggestedActions)) return msg;
+        return {
+          ...m,
+          suggestedActions: m.suggestedActions.filter(
+            (a) => !a || typeof a !== "object" || (a as Record<string, unknown>).status !== "pending"
+          ),
+        };
+      })
+    : rawChat;
+
+  const candidate = { ...rest, version: 2 as const, buddyChat };
+  const parsed = BriefSchema.safeParse(candidate);
+  return parsed.success ? parsed.data : null;
+}
+
 /** Rebuild derived fields, rejecting broken links and downgrading unsupported claims. */
 export function validateBrief(value: unknown): Brief | null {
-  const parsed = BriefSchema.safeParse(value);
-  if (!parsed.success) return null;
-  const brief = parsed.data;
-  const ids = new Set(brief.points.map(p => p.id));
+  const migrated = migrateBrief(value);
+  if (!migrated) return null;
+  const ids = new Set(migrated.points.map(p => p.id));
+  const buddyChat = migrated.buddyChat.map((msg) =>
+    msg.suggestedActions
+      ? {
+          ...msg,
+          suggestedActions: msg.suggestedActions.filter(
+            (a) => a.status !== "pending" || ids.has(a.pointId)
+          ),
+        }
+      : msg
+  );
+  const brief = { ...migrated, buddyChat };
   const seen = new Set<string>();
   const chains = new Map<string, { answered: boolean; depth: number }>();
   for (const q of brief.questions) {

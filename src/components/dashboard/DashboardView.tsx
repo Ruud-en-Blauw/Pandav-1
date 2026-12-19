@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { Plus, Search, Sparkles } from "lucide-react";
 import { SAMPLE_BRIEF, useBriefs } from "@/engine/store/BriefProvider";
 import { GlassButton } from "@/components/glass/GlassButton";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -23,21 +22,6 @@ import { BriefCard } from "./BriefCard";
 import { briefClarity, computeStats, deriveStage, stageHref } from "./briefMeta";
 
 type SortKey = "updated" | "clarity";
-
-const ROADMAP_ITEMS = [
-  {
-    title: "Scope Creep Check",
-    summary: "Compare new client asks against your approved brief before quoting extras.",
-  },
-  {
-    title: "Client Live Link",
-    summary: "Send clients a read-only link so they can sign off or flag edits directly.",
-  },
-  {
-    title: "Voice & Chat Intake",
-    summary: "Drop in a voice note or WhatsApp/Slack export instead of pasting text.",
-  },
-] as const;
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
@@ -131,7 +115,7 @@ export function DashboardView() {
               Try demo brief
             </GlassButton>
           ) : null}
-          <GlassButton variant="primary" onClick={startNew}>
+          <GlassButton variant={briefs.length > 0 ? "primary" : "glass"} onClick={startNew}>
             <Plus aria-hidden="true" className="size-4" />
             New brief
           </GlassButton>
@@ -139,18 +123,13 @@ export function DashboardView() {
       </div>
 
       {!hydrated ? (
-        <div aria-busy="true" aria-label="Loading briefs" className="space-y-6">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-20" />
-            ))}
-          </div>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-52" />
-            ))}
-          </div>
-        </div>
+        // One block sized like the empty-state card (the common first visit), so
+        // swapping it in does not push the content below it.
+        <Skeleton
+          aria-busy="true"
+          aria-label="Loading briefs"
+          className="h-[306px] rounded-xl sm:h-[202px]"
+        />
       ) : briefs.length === 0 ? (
         <Card surface="glass" className="items-start gap-4 p-6">
           <h2 className="font-sub text-xl font-semibold text-foreground">Start your first brief</h2>
@@ -196,7 +175,7 @@ export function DashboardView() {
               <select
                 value={sort}
                 onChange={(event) => setSort(event.target.value as SortKey)}
-                className="min-h-11 rounded-full border border-input bg-card/85 px-4 font-sans text-sm text-foreground backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-11 min-h-11 rounded-full border border-input bg-card/85 px-4 font-sans text-sm text-foreground backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="updated">Last edited</option>
                 <option value="clarity">Clarity</option>
@@ -275,30 +254,6 @@ export function DashboardView() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <section id="coming-round-3" aria-labelledby="coming-round-3-heading" className="mt-10 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="coming-round-3-heading" className="font-sub text-xl font-bold text-foreground">
-            Coming in Round 3
-          </h2>
-          <Badge variant="outline" className="text-xs">
-            Planned roadmap
-          </Badge>
-        </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          {ROADMAP_ITEMS.map((item) => (
-            <Card key={item.title} surface="glass" className="gap-2 p-5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-sub text-base font-semibold text-foreground">{item.title}</h3>
-                <Badge variant="secondary">Soon</Badge>
-              </div>
-              <p className="font-sans text-sm leading-relaxed text-muted-foreground">
-                {item.summary}
-              </p>
-            </Card>
-          ))}
-        </div>
-      </section>
     </section>
   );
 }

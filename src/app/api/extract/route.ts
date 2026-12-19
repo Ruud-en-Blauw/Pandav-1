@@ -9,6 +9,8 @@ import { findVagueWords, mergeVagueWords } from "@/engine/lexicon";
 import { verifyPoints } from "@/engine/verify";
 
 export const dynamic = "force-dynamic";
+// Above the 30 s AI timeout so clients get the JSON AI_TIMEOUT error, not a platform 504.
+export const maxDuration = 45;
 
 /** Verify every provider receipt before returning the extraction. */
 export async function POST(req: Request) {

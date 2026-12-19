@@ -43,7 +43,7 @@ export function Chip({
           type="button"
           onClick={onRemove}
           aria-label={removeLabel ?? "Remove"}
-          className="inline-flex size-9 min-h-9 min-w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+          className="inline-flex size-9 min-h-9 min-w-9 items-center justify-center rounded-full text-muted-foreground transition-[color,background-color,transform] hover:bg-background/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           <X aria-hidden="true" className="size-3.5" />
         </button>

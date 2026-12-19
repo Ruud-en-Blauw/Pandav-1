@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import dynamic from "next/dynamic";
+import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Check, Copy, Download } from "lucide-react";
 import {
   briefToJson,
@@ -8,9 +10,11 @@ import {
   clientQuestionsToText,
   contextToMarkdown,
   deriveWorkflowState,
+  planToMarkdown,
   preparePlanPrompt,
+  scheduleTeamPlan,
 } from "@/engine";
-import { SAMPLE_BRIEF, useBrief } from "@/engine/store/BriefProvider";
+import { useBrief } from "@/engine/store/BriefProvider";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { Card } from "@/components/ui/card";
 import {
@@ -19,9 +23,14 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { UnderConstruction } from "@/components/wip/UnderConstruction";
 import { useToast } from "@/components/ui/Toast";
-import { TokenEstimator } from "./TokenEstimator";
+import { exportView } from "@/engine/exports/document";
+
+// Only rendered inside the expanded Plan prompt tab.
+const TokenEstimator = dynamic(
+  () => import("./TokenEstimator").then((m) => m.TokenEstimator),
+  { loading: () => <span className="inline-block h-11 w-36" aria-hidden="true" /> }
+);
 
 type ExportSpec = {
   id: string;
@@ -30,6 +39,7 @@ type ExportSpec = {
   mimeType: string;
   content: string;
   blocked?: boolean;
+  blockedReason?: string;
 };
 
 function triggerDownload(filename: string, content: string, mimeType: string) {
@@ -49,14 +59,18 @@ export function HandoffPanel() {
   const { show } = useToast();
   const [activeTab, setActiveTab] = useState("brief-md");
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [scopeCheckOpen, setScopeCheckOpen] = useState(false);
-  const [scopeCheckMessage, setScopeCheckMessage] = useState<string | null>(null);
 
+  const { workflow, prompt, exportsList } = useMemo(() => {
   const workflow = deriveWorkflowState(brief);
   const prompt = preparePlanPrompt(brief);
-  const isBakeryDraft = !prompt.allowed && brief.request === SAMPLE_BRIEF.request &&
-    brief.questions.length === 0 && brief.readback.corrections.length === 0 &&
-    JSON.stringify(brief.points) === JSON.stringify(SAMPLE_BRIEF.points);
+  const view = exportView(brief);
+  const planPromptReason = view.approved
+    ? "Set Lock or Flex on at least one confirmed point in Review, then approve the brief again in Read-back. Editing a brief after approval un-approves it."
+    : "Approve the current brief in Read-back first. Editing the brief after approval removes the approval, and every point you want in the plan needs Lock or Flex.";
+  const schedule = scheduleTeamPlan(brief);
+  const noTasks = brief.tasks.length === 0;
+  const planBlocked = noTasks ||
+    schedule.errors.some(e => e.code === "CYCLE_DETECTED" || e.code === "IMPOSSIBLE_SCHEDULE");
   const exportsList: ExportSpec[] = [
     {
       id: "brief-md",
@@ -79,6 +93,7 @@ export function HandoffPanel() {
       mimeType: "text/markdown;charset=utf-8",
       content: prompt.content,
       blocked: !prompt.allowed,
+      blockedReason: prompt.allowed ? undefined : planPromptReason,
     },
     {
       id: "client-questions-txt",
@@ -88,6 +103,17 @@ export function HandoffPanel() {
       content: clientQuestionsToText(brief),
     },
     {
+      id: "plan-md",
+      label: "Plan",
+      filename: "PLAN.md",
+      mimeType: "text/markdown;charset=utf-8",
+      content: planToMarkdown(brief),
+      blocked: planBlocked,
+      blockedReason: noTasks
+        ? "No tasks yet. Split work on the Team page to build a schedule."
+        : "Fix the dependency cycle or impossible schedule on the Team page to unlock PLAN.md.",
+    },
+    {
       id: "brief-json",
       label: "JSON",
       filename: "brief.json",
@@ -95,6 +121,8 @@ export function HandoffPanel() {
       content: briefToJson(brief),
     },
   ];
+  return { workflow, prompt, exportsList };
+  }, [brief]);
 
   const handleCopy = async (item: ExportSpec) => {
     try {
@@ -115,34 +143,11 @@ export function HandoffPanel() {
   };
 
   const handleDownloadAll = () => {
-    const shareable = exportsList.filter(item => !item.blocked && item.id !== "brief-json");
+    const shareable = exportsList.filter(item => !item.blocked && item.id !== "brief-json" && item.id !== "plan-md");
     for (const item of shareable) {
       triggerDownload(item.filename, item.content, item.mimeType);
     }
     show(`Started ${shareable.length} downloads`);
-  };
-
-  const handleToggleScopeCheck = async () => {
-    const nextOpen = !scopeCheckOpen;
-    setScopeCheckOpen(nextOpen);
-    if (!nextOpen || scopeCheckMessage !== null) return;
-
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 5000);
-    try {
-      const res = await fetch("/api/scope-check", {
-        method: "POST",
-        signal: controller.signal,
-      });
-      const data = (await res.json()) as { message?: unknown };
-      if (typeof data?.message === "string" && data.message.trim().length > 0) {
-        setScopeCheckMessage(data.message);
-      }
-    } catch {
-      // Static UnderConstruction card stays visible without extra message
-    } finally {
-      window.clearTimeout(timer);
-    }
   };
 
   return (
@@ -157,14 +162,7 @@ export function HandoffPanel() {
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             <GlassButton
-              variant="glass"
-              onClick={() => void handleToggleScopeCheck()}
-              aria-expanded={scopeCheckOpen}
-            >
-              Scope Creep Check
-            </GlassButton>
-            <GlassButton
-              variant="glass"
+              variant={workflow.nextStep.href === "/interview#handoff" ? "primary" : "glass"}
               onClick={handleDownloadAll}
             >
               Download shareable files
@@ -172,17 +170,8 @@ export function HandoffPanel() {
           </div>
         </div>
 
-        {scopeCheckOpen && (
-          <div className="mb-4 space-y-2">
-            <UnderConstruction feature="scope-check" />
-            {scopeCheckMessage && (
-              <p className="text-xs text-muted-foreground">{scopeCheckMessage}</p>
-            )}
-          </div>
-        )}
-
         <Tabs value={activeTab} onValueChange={(value) => setActiveTab(String(value))}>
-          <TabsList className="h-auto flex-wrap justify-start">
+          <TabsList className="h-auto flex-wrap justify-start group-data-horizontal/tabs:h-auto">
             {exportsList.map((item) => (
               <TabsTrigger key={item.id} value={item.id} className="h-11 flex-none">
                 <span>{item.label}</span>
@@ -204,7 +193,13 @@ export function HandoffPanel() {
                 )}
                 {item.blocked ? (
                   <p className="mb-3 rounded-xl border border-unclear-fg/35 bg-unclear-bg px-3.5 py-2 font-sans text-sm font-medium text-unclear-fg">
-                    Copy and download unlock after you review and approve this brief in Read-back.
+                    {item.blockedReason ?? "Copy and download unlock after you review and approve this brief in Read-back."}
+                    {item.id === "plan-md" ? (
+                      <>
+                        {" "}
+                        <Link href="/team" className="underline underline-offset-2">Open Team planner</Link>
+                      </>
+                    ) : null}
                   </p>
                 ) : null}
                 <div className="relative">
@@ -220,8 +215,11 @@ export function HandoffPanel() {
                       {copied ? "Copied" : "Copy"}
                     </GlassButton>
                     {isPlanPrompt && (
-                      <TokenEstimator activePrompt={prompt} isBakeryDraft={isBakeryDraft}
-                        onDownloadSample={(content) => handleDownload({ ...item, content })} />
+                      <TokenEstimator brief={brief} activePrompt={prompt}
+                        onDownloadCompact={(filename, content) => handleDownload({
+                          id: "compact-handoff", label: "Compact hand-off", filename,
+                          mimeType: "text/markdown;charset=utf-8", content,
+                        })} />
                     )}
                     <GlassButton
                       variant="square"

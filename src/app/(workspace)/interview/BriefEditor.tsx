@@ -55,9 +55,20 @@ export function BriefEditor({
   const [draftText, setDraftText] = useState("");
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
   const rowRefs = useRef<Map<string, HTMLLIElement>>(new Map());
+  const restoreFocusPointIdRef = useRef<string | null>(null);
   // Set when Enter or Escape already settled the edit, so the blur that
   // follows unmount cannot commit a value after Escape.
   const skipBlurRef = useRef(false);
+
+  useEffect(() => {
+    if (editingId !== null || !restoreFocusPointIdRef.current) return;
+    const targetId = restoreFocusPointIdRef.current;
+    restoreFocusPointIdRef.current = null;
+    const trigger = rowRefs.current
+      .get(targetId)
+      ?.querySelector<HTMLButtonElement>(`button[aria-label="Edit ${targetId}"]`);
+    trigger?.focus();
+  }, [editingId]);
 
   useEffect(() => {
     if (!activePointId) return;
@@ -86,7 +97,8 @@ export function BriefEditor({
     setEditingId(null);
   };
 
-  const cancelEdit = () => {
+  const cancelEdit = (pointId: string) => {
+    restoreFocusPointIdRef.current = pointId;
     setEditingId(null);
   };
 
@@ -101,7 +113,7 @@ export function BriefEditor({
     } else if (event.key === "Escape") {
       event.preventDefault();
       skipBlurRef.current = true;
-      cancelEdit();
+      cancelEdit(pointId);
     }
   };
 

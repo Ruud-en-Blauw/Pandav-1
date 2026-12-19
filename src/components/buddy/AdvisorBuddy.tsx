@@ -1,9 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
+const BuddyChatPanel = dynamic(
+  () => import("./BuddyChatPanel").then((m) => m.BuddyChatPanel),
+  { ssr: false }
+);
 import { BuddyMascot, type BuddyMascotState } from "./BuddyMascot";
 import { BUDDY_ALLOWED_ROUTES, type BuddyRoute } from "./rules";
 import type { BuddyPosition } from "./storage";
@@ -63,6 +68,27 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
     moved: boolean;
   } | null>(null);
   const [isHovered, setIsHovered] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const chatOpenerRef = useRef<HTMLElement | null>(null);
+
+  const openChat = (e: React.MouseEvent<HTMLElement>) => {
+    chatOpenerRef.current = e.currentTarget;
+    setChatOpen(true);
+  };
+  const closeChat = useCallback(() => {
+    setChatOpen(false);
+    // Resolve the target after React re-renders: the tip card may have been
+    // swapped for the pill, which detaches the original Chat button.
+    window.setTimeout(() => {
+      const opener = chatOpenerRef.current;
+      const target =
+        opener && opener.isConnected
+          ? opener
+          : (containerRef.current?.querySelector<HTMLElement>("[data-buddy-chat-open]") ??
+            containerRef.current);
+      target?.focus();
+    }, 0);
+  }, []);
 
   const clampCurrent = useCallback(
     (raw: BuddyPosition): BuddyPosition => {
@@ -107,7 +133,7 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
     const observer = new ResizeObserver(reclamp);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [tip, muted, snoozed, position, clampCurrent, setPosition]);
+  }, [tip, muted, snoozed, chatOpen, position, clampCurrent, setPosition]);
 
   if (!hydrated || !BUDDY_ALLOWED_ROUTES.includes(resolvedPathname as BuddyRoute)) {
     return null;
@@ -203,6 +229,7 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
   const showTipCard = Boolean(tip && !muted && !snoozed);
 
   return (
+    <>
     <aside
       ref={containerRef}
       data-advisor-buddy=""
@@ -220,8 +247,8 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
       onMouseLeave={() => setIsHovered(false)}
       className={
         showTipCard
-          ? "glass-thick fixed bottom-20 right-4 z-30 w-[calc(100vw-2rem)] max-w-88 cursor-grab touch-none select-none rounded-2xl ![background:color-mix(in_oklab,var(--card)_98%,transparent)] p-4 text-card-foreground transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing motion-reduce:transition-none sm:bottom-4"
-          : "glass-thick fixed bottom-20 right-4 z-30 flex cursor-grab touch-none select-none items-center gap-2 rounded-full px-3 py-1.5 text-card-foreground transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing motion-reduce:transition-none sm:bottom-4"
+          ? "glass-thick fixed bottom-20 right-4 z-30 max-h-[40dvh] w-[calc(100vw-2rem)] max-w-88 cursor-grab overflow-y-auto touch-none select-none rounded-2xl ![background:color-mix(in_oklab,var(--card)_98%,transparent)] p-4 text-card-foreground transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing motion-reduce:transition-none sm:bottom-4"
+          : "glass-thick fixed bottom-20 right-4 z-30 flex min-h-11 cursor-grab touch-none select-none items-center gap-2 rounded-full px-3 py-1.5 text-card-foreground transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing motion-reduce:transition-none sm:bottom-4"
       }
     >
       {showTipCard && tip ? (
@@ -248,6 +275,9 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
             </div>
           ) : null}
           <div className="flex flex-wrap items-center gap-2 pt-1.5">
+            <Button type="button" variant="outline" size="sm" data-buddy-chat-open="" onClick={openChat}>
+              Chat
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -287,6 +317,9 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
       ) : (
         <>
           <BuddyMascot state={mascotState} muted={muted || snoozed} className="h-7 w-7 shrink-0" />
+          <Button type="button" variant="outline" size="sm" data-buddy-chat-open="" onClick={openChat}>
+            Chat
+          </Button>
           {muted ? (
             <Button type="button" variant="ghost" size="sm" onClick={unmute}>
               Unmute buddy
@@ -308,5 +341,12 @@ export function AdvisorBuddy({ pathname, now }: UseAdvisorBuddyOptions = {}) {
         </>
       )}
     </aside>
+    {chatOpen ? (
+      <BuddyChatPanel
+        onClose={closeChat}
+        fallbackTip={tip ? { title: tip.title, body: tip.body } : null}
+      />
+    ) : null}
+    </>
   );
 }

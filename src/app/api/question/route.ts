@@ -6,6 +6,8 @@ import {
 } from "@/ai/schemas";
 
 export const dynamic = "force-dynamic";
+// Above the 30 s AI timeout so clients get the JSON AI_TIMEOUT error, not a platform 504.
+export const maxDuration = 45;
 
 export async function POST(req: Request) {
   return parseAndRunAiRoute(

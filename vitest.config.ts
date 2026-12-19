@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: "jsdom",
+    setupFiles: ["tests/setup/nextDynamic.tsx"],
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
   },
   resolve: {

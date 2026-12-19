@@ -191,7 +191,7 @@ test.describe("data-breaker", () => {
           }
           return origSetItem.call(this, k, v);
         };
-      }, STORAGE_KEY_V2);
+      }, "briefready:v3");
 
       await page.goto("/intake");
       await expect(page.getByRole("status").first()).not.toHaveText(/Loading/i);

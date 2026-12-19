@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { Plus, Split, Trash2, UserPlus } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Loader2, Plus, Split, Trash2, UserPlus } from "lucide-react";
 import { useBrief, useBriefs } from "@/engine/store/BriefProvider";
 import { checkCapacity, planningPoints, validateTasks } from "@/engine/tasks";
+import { scheduleTeamPlan, type TeamSchedule } from "@/engine/scheduler";
 import { TeamSplitResponseSchema } from "@/engine/api";
 import type { Task, TeamMember } from "@/engine/types";
 import { StatusChip } from "@/components/feedback/StatusChip";
@@ -44,7 +45,6 @@ function parseWeeklyHours(value: string): number | null {
 
 function TeamPlanner() {
   const { brief, dispatch, hydrated } = useBrief();
-  const [drafts, setDrafts] = useState(new Map<string, string>());
   const { show } = useToast();
 
   const [name, setName] = useState("");
@@ -52,6 +52,8 @@ function TeamPlanner() {
   const [skills, setSkills] = useState<string[]>([]);
   const [hoursPerWeek, setHoursPerWeek] = useState("20");
   const [hoursError, setHoursError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [confirmSplitOpen, setConfirmSplitOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<TeamMember | null>(null);
 
   const [splitting, setSplitting] = useState(false);
@@ -59,18 +61,6 @@ function TeamPlanner() {
     null
   );
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
-
-  // Warn before closing/reloading if unsaved task hour estimates exist.
-  useEffect(() => {
-    const hasUnsavedDrafts = Array.from(drafts.values()).some((v) => v.trim().length > 0);
-    if (!hasUnsavedDrafts) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [drafts]);
 
   if (!hydrated) {
     return (
@@ -85,14 +75,16 @@ function TeamPlanner() {
   }
 
   const confirmedPoints = planningPoints(brief.points);
-  const estimates = new Map<string, number>();
-  for (const [id, value] of drafts) {
+  const loads = checkCapacity(brief.tasks, brief.team);
+  const schedule = scheduleTeamPlan(brief);
+  const updateEstimate = (id: string, value: string) => {
     const hours = estimateHours(value);
-    if (hours !== undefined) estimates.set(id, hours);
-  }
-  const loads = checkCapacity(brief.tasks, brief.team, estimates);
-  const updateEstimate = (id: string, value: string) =>
-    setDrafts((previous) => new Map(previous).set(id, value));
+    if (hours !== undefined) dispatch({ type: "UPDATE_TASK_PLAN", taskId: id, estimateHours: hours });
+  };
+  const updateDependsOn = (id: string, dependsOn: string[]) =>
+    dispatch({ type: "UPDATE_TASK_PLAN", taskId: id, dependsOn });
+  const updateMember = (member: TeamMember) =>
+    dispatch({ type: "SET_TEAM", team: brief.team.map((m) => (m.id === member.id ? member : m)) });
 
   const addSkill = () => {
     const cleaned = skillInput.trim();
@@ -112,12 +104,9 @@ function TeamPlanner() {
     event.preventDefault();
     const trimmedName = name.trim();
     const hours = parseWeeklyHours(hoursPerWeek);
-    if (hours === null) {
-      setHoursError("Enter between 1 and 80 hours per week.");
-      return;
-    }
-    if (!trimmedName) return;
-    setHoursError(null);
+    setNameError(trimmedName ? null : "Enter a name.");
+    setHoursError(hours === null ? "Enter between 1 and 80 hours per week." : null);
+    if (hours === null || !trimmedName) return;
 
     const pendingSkill = skillInput.trim();
     const finalSkills =
@@ -146,8 +135,15 @@ function TeamPlanner() {
     setRemoveTarget(null);
   };
 
+  const hasPlanData = brief.tasks.some((t) => t.estimateHours !== undefined || (t.dependsOn?.length ?? 0) > 0);
+  const requestSplit = () => {
+    if (hasPlanData) setConfirmSplitOpen(true);
+    else void handleSplitWork();
+  };
+
   const handleSplitWork = async () => {
     if (confirmedPoints.length === 0 || brief.team.length === 0) return;
+    setConfirmSplitOpen(false);
     setSplitting(true);
     setSplitError(null);
 
@@ -189,7 +185,6 @@ function TeamPlanner() {
       }
       dispatch({ type: "SET_TASKS", tasks: report.tasks, base: brief });
       // A new proposal can reuse task IDs for different work.
-      setDrafts(new Map());
       show(`Received ${report.tasks.length} tasks for review`);
     } catch {
       setSplitError({
@@ -241,9 +236,14 @@ function TeamPlanner() {
             type="button"
             variant="primary"
             disabled={splitting || confirmedPoints.length === 0 || brief.team.length === 0}
-            onClick={() => void handleSplitWork()}
+            onClick={requestSplit}
+            className="min-w-[11.5rem]"
           >
-            <Split aria-hidden="true" className="size-4" />
+            {splitting ? (
+              <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
+            ) : (
+              <Split aria-hidden="true" className="size-4" />
+            )}
             {splitting ? "Splitting work..." : "Split work"}
           </Button>
           {splitDisabledReason ? (
@@ -257,7 +257,7 @@ function TeamPlanner() {
           title="No confirmed points to split yet"
           description="Confirm requirements in Review or Interview before splitting work."
           action={
-            <GlassButton variant="primary" href="/review">
+            <GlassButton variant="glass" href="/review">
               Go to Review
             </GlassButton>
           }
@@ -277,9 +277,19 @@ function TeamPlanner() {
               <Input
                 id="member-name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                aria-invalid={Boolean(nameError)}
+                aria-describedby={nameError ? "member-name-error" : undefined}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (nameError && e.target.value.trim()) setNameError(null);
+                }}
                 placeholder="e.g. Maya"
               />
+              {nameError ? (
+                <p id="member-name-error" role="alert" className="font-sans text-sm text-destructive">
+                  {nameError}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1.5">
@@ -297,7 +307,7 @@ function TeamPlanner() {
                 onChange={(e) => handleHoursChange(e.target.value)}
               />
               {hoursError ? (
-                <p id="member-hours-error" className="font-sans text-sm text-destructive">
+                <p id="member-hours-error" role="alert" className="font-sans text-sm text-destructive">
                   {hoursError}
                 </p>
               ) : null}
@@ -348,7 +358,7 @@ function TeamPlanner() {
           ) : null}
 
           <div>
-            <Button type="submit" variant="outline" disabled={!name.trim()}>
+            <Button type="submit" variant="outline">
               <UserPlus aria-hidden="true" className="size-4" />
               Add member
             </Button>
@@ -362,15 +372,10 @@ function TeamPlanner() {
                 key={member.id}
                 className="flex items-start justify-between gap-3 rounded-xl border border-border bg-elevated/40 p-4"
               >
-                <div className="space-y-2">
-                  <div>
-                    <p className="font-sans text-base font-semibold text-foreground">
-                      {member.name}
-                    </p>
-                    <p className="font-sans text-sm text-muted-foreground">
-                      {member.hoursPerWeek} hrs/week
-                    </p>
-                  </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <p className="break-words font-sans text-base font-semibold text-foreground">
+                    {member.name}
+                  </p>
                   <div className="flex flex-wrap gap-1.5">
                     {member.skills.map((skill) => (
                       <Chip key={skill} variant="outline">
@@ -378,6 +383,7 @@ function TeamPlanner() {
                       </Chip>
                     ))}
                   </div>
+                  <MemberPlanFields member={member} onChange={updateMember} />
                 </div>
                 <Button
                   type="button"
@@ -398,18 +404,26 @@ function TeamPlanner() {
         <div className="space-y-1">
           <h2 className="font-sub text-lg font-semibold">Weekly workload</h2>
           <p id="estimate-help" className="text-sm text-muted-foreground">
-            Enter hours in 15-minute steps. Leave unknown estimates blank. Held and unassigned tasks
-            don&rsquo;t count toward anyone&rsquo;s week. Estimates are temporary and reset when you
-            leave this page or generate a new split.
+            Enter hours in 15-minute steps. Estimates and dependencies are saved with the brief.
+            Held and unassigned tasks don&rsquo;t count toward anyone&rsquo;s week. Generating a
+            new split replaces saved estimates and dependencies.
           </p>
         </div>
       )}
+
+      {brief.tasks.length > 0 ? (
+        <SchedulePanel
+          schedule={schedule}
+          brief={brief}
+          onStartDate={(value) => dispatch({ type: "SET_PLAN_START_DATE", planStartDate: value || undefined })}
+        />
+      ) : null}
 
       {splitError ? (
         <ErrorState
           code={splitError.code}
           message={splitError.message}
-          onRetry={() => void handleSplitWork()}
+          onRetry={requestSplit}
         />
       ) : null}
 
@@ -479,8 +493,9 @@ function TeamPlanner() {
                       <TaskCard
                         key={task.id}
                         task={task}
-                        estimate={drafts.get(task.id) ?? ""}
                         onEstimate={updateEstimate}
+                        onDependsOn={updateDependsOn}
+                        allTasks={brief.tasks}
                         team={brief.team}
                         onDragStart={() => setDraggedTaskId(task.id)}
                         onReassign={(ownerId) => reassignTask(task.id, ownerId)}
@@ -518,8 +533,9 @@ function TeamPlanner() {
                   <TaskCard
                     key={task.id}
                     task={task}
-                    estimate={drafts.get(task.id) ?? ""}
                     onEstimate={updateEstimate}
+                    onDependsOn={updateDependsOn}
+                    allTasks={brief.tasks}
                     team={brief.team}
                     onDragStart={() => setDraggedTaskId(task.id)}
                     onReassign={(ownerId) => reassignTask(task.id, ownerId)}
@@ -530,6 +546,26 @@ function TeamPlanner() {
           </Card>
         </div>
       ) : null}
+
+      <Dialog open={confirmSplitOpen} onOpenChange={(o) => !o && setConfirmSplitOpen(false)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Replace your saved plan?</DialogTitle>
+            <DialogDescription>
+              Splitting work creates a new set of tasks. Your saved hour estimates and task
+              dependencies will be overwritten.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setConfirmSplitOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="button" variant="destructive" onClick={() => void handleSplitWork()}>
+              Replace and split
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={removeTarget !== null} onOpenChange={(o) => !o && setRemoveTarget(null)}>
         <DialogContent>
@@ -556,20 +592,32 @@ function TeamPlanner() {
 
 function TaskCard({
   task,
-  estimate,
   onEstimate,
+  onDependsOn,
+  allTasks,
   team,
   onDragStart,
   onReassign,
 }: {
   task: Task;
-  estimate: string;
   onEstimate: (id: string, value: string) => void;
+  onDependsOn: (id: string, dependsOn: string[]) => void;
+  allTasks: Task[];
   team: TeamMember[];
   onDragStart: () => void;
   onReassign: (ownerId: string | null) => void;
 }) {
+  const persisted = task.estimateHours;
+  const [local, setLocal] = useState<{ prop: number | undefined; text: string }>({
+    prop: persisted,
+    text: persisted === undefined ? "" : String(persisted),
+  });
+  // Follow persisted changes (a new split, an import) without clobbering in-progress typing.
+  if (local.prop !== persisted) setLocal({ prop: persisted, text: persisted === undefined ? "" : String(persisted) });
+  const estimate = local.text;
   const invalid = estimate !== "" && estimateHours(estimate) === undefined;
+  const deps = task.dependsOn ?? [];
+  const others = allTasks.filter((t) => t.id !== task.id);
   return (
     <li
       draggable={!task.onHold}
@@ -615,13 +663,36 @@ function TaskCard({
             value={estimate}
             aria-invalid={invalid}
             aria-describedby={invalid ? `estimate-error-${task.id}` : "estimate-help"}
-            onChange={(event) => onEstimate(task.id, event.target.value)}
+            onChange={(event) => {
+              setLocal({ prop: persisted, text: event.target.value });
+              onEstimate(task.id, event.target.value);
+            }}
           />
           {invalid && (
             <p className="text-sm text-destructive" id={`estimate-error-${task.id}`}>
               Enter zero or more hours in steps of 0.25.
             </p>
           )}
+          {others.length > 0 ? (
+            <fieldset className="space-y-1 rounded-lg border border-border p-2">
+              <legend className="px-1 font-sub text-sm font-medium text-foreground">
+                {task.id} depends on
+              </legend>
+              {others.map((o) => (
+                <label key={o.id} className="flex min-h-11 items-center gap-2 font-sans text-sm text-foreground">
+                  <input
+                    type="checkbox"
+                    className="size-4"
+                    checked={deps.includes(o.id)}
+                    onChange={(e) =>
+                      onDependsOn(task.id, e.target.checked ? [...deps, o.id] : deps.filter((d) => d !== o.id))
+                    }
+                  />
+                  <span className="min-w-0 break-words">{o.id} {o.title}</span>
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
           <label
             htmlFor={`assign-${task.id}`}
             className="block font-sub text-sm font-medium text-foreground"
@@ -644,5 +715,234 @@ function TaskCard({
         </div>
       ) : null}
     </li>
+  );
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function MemberPlanFields({ member, onChange }: { member: TeamMember; onChange: (m: TeamMember) => void }) {
+  const [hours, setHours] = useState(String(member.hoursPerWeek));
+  const [hoursSeen, setHoursSeen] = useState(member.hoursPerWeek);
+  const [dayInput, setDayInput] = useState("");
+  const [dayError, setDayError] = useState<string | null>(null);
+  if (hoursSeen !== member.hoursPerWeek) {
+    setHoursSeen(member.hoursPerWeek);
+    setHours(String(member.hoursPerWeek));
+  }
+  const hoursInvalid = hours.trim() === "" || !(Number(hours) >= 0 && Number(hours) <= 80);
+  const days = member.daysOff ?? [];
+  const addDay = () => {
+    if (!DATE_RE.test(dayInput)) {
+      setDayError("Pick a date to add.");
+      return;
+    }
+    if (days.includes(dayInput)) {
+      setDayError("That day is already listed.");
+      return;
+    }
+    if (days.length >= 60) {
+      setDayError("Up to 60 days off.");
+      return;
+    }
+    setDayError(null);
+    onChange({ ...member, daysOff: [...days, dayInput].sort() });
+    setDayInput("");
+  };
+  const id = member.id;
+  return (
+    <div className="space-y-2">
+      <div className="space-y-1">
+        <label htmlFor={`lane-${id}`} className="block font-sub text-sm font-medium text-foreground">
+          Lane for {member.name}
+        </label>
+        <Input
+          id={`lane-${id}`}
+          value={member.lane ?? ""}
+          maxLength={80}
+          placeholder="e.g. Frontend"
+          onChange={(e) => onChange({ ...member, lane: e.target.value || undefined })}
+        />
+      </div>
+      <div className="space-y-1">
+        <label htmlFor={`hours-${id}`} className="block font-sub text-sm font-medium text-foreground">
+          Hours per week for {member.name}
+        </label>
+        <Input
+          id={`hours-${id}`}
+          type="number"
+          min={0}
+          max={80}
+          value={hours}
+          aria-invalid={hoursInvalid}
+          aria-describedby={hoursInvalid ? `hours-error-${id}` : undefined}
+          onChange={(e) => {
+            setHours(e.target.value);
+            const n = Number(e.target.value);
+            if (e.target.value.trim() !== "" && n >= 0 && n <= 80) {
+              setHoursSeen(n);
+              onChange({ ...member, hoursPerWeek: n });
+            }
+          }}
+        />
+        {hoursInvalid ? (
+          <p id={`hours-error-${id}`} role="alert" className="font-sans text-sm text-destructive">
+            Enter between 0 and 80 hours per week.
+          </p>
+        ) : null}
+      </div>
+      <div className="space-y-1">
+        <label htmlFor={`dayoff-${id}`} className="block font-sub text-sm font-medium text-foreground">
+          Day off for {member.name}
+        </label>
+        <div className="flex gap-2">
+          <Input
+            id={`dayoff-${id}`}
+            type="date"
+            value={dayInput}
+            aria-invalid={Boolean(dayError)}
+            aria-describedby={dayError ? `dayoff-error-${id}` : undefined}
+            onChange={(e) => setDayInput(e.target.value)}
+          />
+          <Button type="button" variant="secondary" onClick={addDay} aria-label={`Add day off for ${member.name}`}>
+            Add
+          </Button>
+        </div>
+        {dayError ? (
+          <p id={`dayoff-error-${id}`} role="alert" className="font-sans text-sm text-destructive">
+            {dayError}
+          </p>
+        ) : null}
+        {days.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {days.map((d) => (
+              <Chip
+                key={d}
+                onRemove={() => onChange({ ...member, daysOff: days.filter((x) => x !== d) })}
+                removeLabel={`Remove day off ${d}`}
+              >
+                {d}
+              </Chip>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+const ERROR_TITLES: Record<string, string> = {
+  CYCLE_DETECTED: "Dependency cycle",
+  MISSING_ESTIMATE: "Missing estimate",
+  IMPOSSIBLE_SCHEDULE: "Impossible schedule",
+  HELD_TASK: "On hold",
+  UNASSIGNED_TASK: "Unassigned",
+  UNASSIGNED_DEP: "Waiting on unassigned task",
+  BLOCKED_DEP: "Waiting on blocked task",
+};
+
+function SchedulePanel({
+  schedule,
+  brief,
+  onStartDate,
+}: {
+  schedule: TeamSchedule;
+  brief: { team: TeamMember[]; tasks: Task[]; planStartDate?: string };
+  onStartDate: (value: string) => void;
+}) {
+  const memberName = (id: string) => brief.team.find((m) => m.id === id)?.name ?? id;
+  const blocking = schedule.errors.filter((e) => e.code === "CYCLE_DETECTED" || e.code === "IMPOSSIBLE_SCHEDULE");
+  const other = schedule.errors.filter((e) => !blocking.includes(e));
+  return (
+    <Card className="space-y-4 p-5 sm:p-6">
+      <h2 className="font-sub text-lg font-semibold text-foreground">Delivery schedule</h2>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <label htmlFor="plan-start-date" className="block font-sub text-sm font-medium text-foreground">
+            Plan start date
+          </label>
+          <Input
+            id="plan-start-date"
+            type="date"
+            value={brief.planStartDate ?? ""}
+            onChange={(e) => onStartDate(e.target.value)}
+          />
+        </div>
+        <p role="status" className="self-end font-sans text-sm text-foreground">
+          {schedule.totalWeeks === 0
+            ? "Nothing scheduled yet. Assign owners and add estimates."
+            : schedule.estimatedDeliveryDate
+              ? `Estimated delivery: ${schedule.estimatedDeliveryDate} (${schedule.totalWeeks} ${schedule.totalWeeks === 1 ? "week" : "weeks"})`
+              : `Estimated delivery: Week ${schedule.totalWeeks}. Set start date for delivery date.`}
+        </p>
+      </div>
+
+      {blocking.length > 0 ? (
+        <div role="alert" className="space-y-1 rounded-xl border border-destructive/40 bg-destructive/10 p-3 font-sans text-sm text-destructive">
+          {blocking.map((e) => (
+            <p key={e.code + e.taskId}>{ERROR_TITLES[e.code]}: {e.message}</p>
+          ))}
+        </div>
+      ) : null}
+      {schedule.overloadWarnings.length > 0 ? (
+        <ul className="space-y-1 rounded-xl border border-unclear-fg/35 bg-unclear-bg p-3 font-sans text-sm text-unclear-fg">
+          {schedule.overloadWarnings.map((w) => (
+            <li key={w.memberId}>
+              Over capacity: {memberName(w.memberId)} has {w.demandHours} h ready in week {w.week} against{" "}
+              {w.capacityHours} h available.
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {other.length > 0 ? (
+        <ul className="space-y-1 font-sans text-sm text-muted-foreground">
+          {other.map((e) => (
+            <li key={e.code + e.taskId}>{ERROR_TITLES[e.code]}: {e.message}</li>
+          ))}
+        </ul>
+      ) : null}
+      {schedule.criticalPath.length > 0 ? (
+        <p className="break-words font-sans text-sm text-foreground">
+          <strong className="font-semibold">Critical path:</strong> {schedule.criticalPath.join(" \u2192 ")}
+        </p>
+      ) : null}
+
+      {schedule.weeks.length > 0 ? (
+        <div
+          role="region"
+          tabIndex={0}
+          aria-label="Week-by-week timeline"
+          className="max-w-full overflow-x-auto rounded-xl border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <table className="w-full min-w-[28rem] border-collapse text-left font-sans text-sm">
+            <caption className="sr-only">Hours per member for each week</caption>
+            <thead>
+              <tr className="border-b border-border">
+                <th scope="col" className="px-3 py-2 font-semibold">Week</th>
+                {brief.team.map((m) => (
+                  <th key={m.id} scope="col" className="px-3 py-2 font-semibold">{m.name}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {schedule.weeks.map((w) => (
+                <tr key={w.week} className="border-b border-border last:border-0 align-top">
+                  <th scope="row" className="px-3 py-2 font-medium">
+                    Week {w.week}
+                    {w.startDate ? <span className="block text-xs font-normal text-muted-foreground">{w.startDate}</span> : null}
+                  </th>
+                  {brief.team.map((m) => (
+                    <td key={m.id} className="px-3 py-2">
+                      {w.allocations.filter((a) => a.memberId === m.id).map((a) => (
+                        <span key={a.taskId} className="block">{a.taskId}: {a.hours} h</span>
+                      ))}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+    </Card>
   );
 }

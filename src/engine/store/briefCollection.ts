@@ -2,15 +2,16 @@
 // stays in this browser only: nothing here logs or transmits brief text.
 import { z } from "zod";
 import { createEmptyBrief as initialize } from "../createEmptyBrief";
-import { BriefSchema } from "../schemas";
-import { validateBrief } from "../validate";
+import { migrateBrief, validateBrief } from "../validate";
 import { reducer, type Action } from "../reducer";
 import type { Brief } from "../types";
 
 export const STORAGE_KEY_V1 = "briefready:v1";
 export const STORAGE_KEY_V2 = "briefready:v2";
-// Raw copy of an unreadable v2 payload, kept so the user's data is never destroyed.
+export const STORAGE_KEY_V3 = "briefready:v3";
+// Raw copy of an unreadable v2/v3 payload, kept so the user's data is never destroyed.
 export const STORAGE_KEY_V2_CORRUPT = "briefready:v2:corrupt";
+export const STORAGE_KEY_V3_CORRUPT = "briefready:v3:corrupt";
 
 export const UNTITLED = "Untitled brief";
 
@@ -23,10 +24,17 @@ const entrySchema = z.object({
   state: z.unknown(),
 });
 
-const collectionShapeSchema = z.object({
+const collectionV2ShapeSchema = z.object({
   version: z.literal(2),
   activeId: z.string().nullable(),
   briefs: z.record(z.string(), z.unknown()),
+});
+
+const collectionV3ShapeSchema = z.object({
+  version: z.literal(3),
+  activeId: z.string().nullable(),
+  briefs: z.record(z.string(), z.unknown()),
+  sourceV2Hash: z.string().optional(),
 });
 
 export type BriefEntry = {
@@ -40,13 +48,14 @@ export type BriefEntry = {
 };
 
 export type BriefCollection = {
-  version: 2;
+  version: 3;
   activeId: string | null;
   briefs: Record<string, BriefEntry>;
+  sourceV2Hash?: string;
 };
 
 export const EMPTY_COLLECTION: BriefCollection = {
-  version: 2,
+  version: 3,
   activeId: null,
   briefs: {},
 };
@@ -58,7 +67,7 @@ export function createEmptyBrief(now: string = new Date().toISOString()): Brief 
 
 /** Check structure only. Storage recovery also verifies receipts and cross-record links. */
 export function isValidBrief(value: unknown): value is Brief {
-  return BriefSchema.safeParse(value).success;
+  return Boolean(migrateBrief(value));
 }
 
 /** "Rosie, owner of Rosie's Bakery" -> "Rosie's Bakery". Falls back to "Untitled brief". */
@@ -96,7 +105,7 @@ export function makeEntry(
 
 // ---------- persistence helpers ----------
 
-type Snapshot = { v2: string | null; v1: string | null };
+type Snapshot = { v3: string | null; v2: string | null; v1: string | null };
 
 export type LoadResult = {
   collection: BriefCollection | null;
@@ -107,8 +116,28 @@ export type LoadResult = {
   recovery?: string;
 };
 
-function recoverEntries(raw: unknown) {
-  const shape = collectionShapeSchema.safeParse(raw);
+function fnv1a(input: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16);
+}
+
+function maxUpdatedAt(col: BriefCollection): string {
+  let latest = "";
+  for (const entry of Object.values(col.briefs)) {
+    if (entry.updatedAt > latest) latest = entry.updatedAt;
+  }
+  return latest;
+}
+
+function recoverEntries(raw: unknown, version: 2 | 3 = 3) {
+  const shape =
+    version === 3
+      ? collectionV3ShapeSchema.safeParse(raw)
+      : collectionV2ShapeSchema.safeParse(raw);
   if (!shape.success) return null;
   const briefs: Record<string, BriefEntry> = {};
   let partial = false;
@@ -124,36 +153,80 @@ function recoverEntries(raw: unknown) {
   }
   const id = shape.data.activeId;
   const activeId = id !== null && Object.hasOwn(briefs, id) ? id : null;
-  const collection: BriefCollection = { version: 2, activeId, briefs };
+  const sourceV2Hash =
+    version === 3 && "sourceV2Hash" in shape.data ? shape.data.sourceV2Hash : undefined;
+  const collection: BriefCollection = {
+    version: 3,
+    activeId,
+    briefs,
+    ...(sourceV2Hash ? { sourceV2Hash } : {}),
+  };
   return { collection, partial: partial || activeId !== id };
 }
 
-/** Return every readable v2 entry, omitting damaged records from the in-memory view. */
+/** Return every readable v3/v2 entry, omitting damaged records from the in-memory view. */
 export function parseCollection(raw: unknown): BriefCollection | null {
-  return recoverEntries(raw)?.collection ?? null;
+  return (recoverEntries(raw, 3) ?? recoverEntries(raw, 2))?.collection ?? null;
 }
 
 /** Keep damaged data in place and distinguish blocked storage from a clean first visit. */
 export function loadCollection(storage: Storage): LoadResult {
   const empty = { collection: null, migrated: false, corrupt: false, snapshot: null };
+  let v3: string | null;
   let v2: string | null;
   let v1: string | null;
   try {
+    v3 = storage.getItem(STORAGE_KEY_V3);
     v2 = storage.getItem(STORAGE_KEY_V2);
-    v1 = v2 === null ? storage.getItem(STORAGE_KEY_V1) : null;
+    v1 = v3 === null && v2 === null ? storage.getItem(STORAGE_KEY_V1) : null;
   } catch {
     return empty;
   }
-  const snapshot = { v2, v1 };
-  if (v2 === null && v1 === null) return { ...empty, snapshot };
+  const snapshot: Snapshot = { v3, v2, v1 };
+  if (v3 === null && v2 === null && v1 === null) return { ...empty, snapshot };
 
   try {
-    if (v2 !== null) {
-      const recovered = recoverEntries(JSON.parse(v2));
+    if (v3 !== null) {
+      const recoveredV3 = recoverEntries(JSON.parse(v3), 3);
+      if (recoveredV3) {
+        if (v2 !== null) {
+          const v2Hash = fnv1a(v2);
+          if (recoveredV3.collection.sourceV2Hash !== v2Hash) {
+            try {
+              const recoveredV2 = recoverEntries(JSON.parse(v2), 2);
+              if (
+                recoveredV2 &&
+                maxUpdatedAt(recoveredV2.collection) > maxUpdatedAt(recoveredV3.collection)
+              ) {
+                const { collection, partial } = recoveredV2;
+                return {
+                  collection: { ...collection, sourceV2Hash: v2Hash },
+                  corrupt: partial,
+                  migrated: true,
+                  snapshot: partial ? null : snapshot,
+                  recovery: partial ? v2 : undefined,
+                };
+              }
+            } catch {
+              // Ignore damaged v2 when v3 is readable.
+            }
+          }
+        }
+        const { collection, partial } = recoveredV3;
+        return {
+          collection, corrupt: partial, migrated: false,
+          snapshot: partial ? null : snapshot,
+          recovery: partial ? v3 : undefined,
+        };
+      }
+    } else if (v2 !== null) {
+      const recovered = recoverEntries(JSON.parse(v2), 2);
       if (recovered) {
         const { collection, partial } = recovered;
         return {
-          collection, corrupt: partial, migrated: false,
+          collection: { ...collection, sourceV2Hash: fnv1a(v2) },
+          corrupt: partial,
+          migrated: true,
           snapshot: partial ? null : snapshot,
           recovery: partial ? v2 : undefined,
         };
@@ -163,7 +236,7 @@ export function loadCollection(storage: Storage): LoadResult {
       if (brief) {
         const entry = makeEntry(brief);
         const collection: BriefCollection = {
-          version: 2, activeId: entry.id, briefs: { [entry.id]: entry },
+          version: 3, activeId: entry.id, briefs: { [entry.id]: entry },
         };
         return { collection, migrated: true, corrupt: false, snapshot };
       }
@@ -171,7 +244,15 @@ export function loadCollection(storage: Storage): LoadResult {
   } catch {
     // No payload or parser diagnostics leave this adapter.
   }
-  if (v2 !== null) {
+  if (v3 !== null) {
+    try {
+      if (storage.getItem(STORAGE_KEY_V3_CORRUPT) === null) {
+        storage.setItem(STORAGE_KEY_V3_CORRUPT, v3);
+      }
+    } catch {
+      // The original remains in place even if making the recovery copy fails.
+    }
+  } else if (v2 !== null) {
     try {
       if (storage.getItem(STORAGE_KEY_V2_CORRUPT) === null) {
         storage.setItem(STORAGE_KEY_V2_CORRUPT, v2);
@@ -180,11 +261,11 @@ export function loadCollection(storage: Storage): LoadResult {
       // The original remains in place even if making the recovery copy fails.
     }
   }
-  return { ...empty, corrupt: true, recovery: v2 ?? v1 ?? undefined };
+  return { ...empty, corrupt: true, recovery: v3 ?? v2 ?? v1 ?? undefined };
 }
 
 export type SaveResult =
-  | { ok: true }
+  | { ok: true; serialized: string }
   | { ok: false; reason: "conflict" | "quota" | "unavailable" };
 
 function isQuotaError(err: unknown): boolean {
@@ -205,18 +286,21 @@ export function saveCollectionDetailed(
   try {
     const expected = opts.expected ?? loadCollection(storage).snapshot;
     if (!opts.force) {
-      if (!expected || storage.getItem(STORAGE_KEY_V2) !== expected.v2) {
+      if (!expected || storage.getItem(STORAGE_KEY_V3) !== expected.v3) {
         return { ok: false, reason: "conflict" };
       }
-      if (expected.v2 === null && storage.getItem(STORAGE_KEY_V1) !== expected.v1) {
-        return { ok: false, reason: "conflict" };
+      if (expected.v3 === null) {
+        if (storage.getItem(STORAGE_KEY_V2) !== expected.v2) {
+          return { ok: false, reason: "conflict" };
+        }
+        if (expected.v2 === null && storage.getItem(STORAGE_KEY_V1) !== expected.v1) {
+          return { ok: false, reason: "conflict" };
+        }
       }
     }
-    storage.setItem(STORAGE_KEY_V2, JSON.stringify(collection));
-    if (opts.removeV1 && expected && expected.v1 !== null && storage.getItem(STORAGE_KEY_V1) === expected.v1) {
-      storage.removeItem(STORAGE_KEY_V1);
-    }
-    return { ok: true };
+    const serialized = JSON.stringify(collection);
+    storage.setItem(STORAGE_KEY_V3, serialized);
+    return { ok: true, serialized };
   } catch (err) {
     return { ok: false, reason: isQuotaError(err) ? "quota" : "unavailable" };
   }

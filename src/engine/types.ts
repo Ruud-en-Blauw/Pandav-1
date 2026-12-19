@@ -60,6 +60,8 @@ export type TeamMember = {
   name: string;
   skills: string[];
   hoursPerWeek: number;
+  lane?: string;
+  daysOff?: string[];
 };
 
 export type Task = {
@@ -69,10 +71,35 @@ export type Task = {
   ownerId: string | null;
   onHold: boolean;
   reason: string;
+  estimateHours?: number;
+  dependsOn?: string[];
+};
+
+export type BuddyCitation = {
+  pointId: string;
+  quote: string;
+};
+
+export type BuddyAction = {
+  id: string;
+  kind: "add_client_question" | "mark_readback";
+  pointId: string;
+  label: string;
+  text: string;
+  status: "pending" | "confirmed" | "dismissed";
+};
+
+export type BuddyMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  citations?: BuddyCitation[];
+  suggestedActions?: BuddyAction[];
+  createdAt: string;
 };
 
 export type Brief = {
-  version: 1;
+  version: 2;
   request: string; // untouched original
   intake: { who: string; action: string; byWhen: string };
   points: Point[];
@@ -85,6 +112,8 @@ export type Brief = {
     status: "draft" | "sent" | "approved";
     corrections: { pointId: string; text: string }[];
   };
+  buddyChat: BuddyMessage[];
+  planStartDate?: string;
   createdAt: string;
   updatedAt: string;
 };

@@ -1,10 +1,12 @@
 import { buildClientQuestions } from "../clientQuestions";
 import type { Brief } from "../types";
 import { normalise } from "../verify";
+import { scheduleTeamPlan } from "../scheduler";
 import { needsReview, singleLine } from "./document";
 
 export { briefToMarkdown, briefToMarkdown as toBriefMd } from "./brief";
 export { contextToMarkdown, contextToMarkdown as toContextMd } from "./context";
+export { planToMarkdown } from "./plan";
 export { planPromptToMarkdown, planPromptToMarkdown as toPlanPromptMd, preparePlanPrompt, promptDecision } from "./planPrompt";
 export { buildSelfContainedHtml, classifyPoint, escapeHtml, GROUP_KEYS, GROUP_META, type ReadbackGroupKey } from "./readbackHtml";
 
@@ -25,9 +27,9 @@ export function clientQuestionsToText(brief: Brief): string {
   return rows.join("\n");
 }
 
-/** Serialize the complete private v1 snapshot for local recovery, including raw answers. */
+/** Serialize the complete private snapshot for local recovery, plus the derived schedule (stripped on re-import). */
 export function briefToJson(brief: Brief): string {
-  return JSON.stringify(brief, null, 2);
+  return JSON.stringify({ ...brief, schedule: scheduleTeamPlan(brief) }, null, 2);
 }
 
 export { clientQuestionsToText as toClientQuestionsTxt, briefToJson as toJson };

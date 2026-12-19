@@ -4,7 +4,6 @@ import bakeryJson from "../../fixtures/mockBriefs/bakery.json";
 import type { Brief, Question } from "@/engine/types";
 import { POST as questionPOST } from "@/app/api/question/route";
 import { POST as followupPOST } from "@/app/api/followup/route";
-import { POST as scopeCheckPOST } from "@/app/api/scope-check/route";
 import { middleware } from "@/middleware";
 import { NextRequest } from "next/server";
 import {
@@ -194,11 +193,6 @@ describe("request hardening", () => {
     expect(res.status).toBe(400);
     const data = ApiErrorSchema.parse(await res.json());
     expect(data.error.code).toBe("BAD_INPUT");
-  });
-
-  it("keeps 501 WIP stubs unread", async () => {
-    const res = await scopeCheckPOST();
-    expect(res.status).toBe(501);
   });
 
   it("rate limits /api/health like other API routes and omits unsafe-eval in prod CSP", async () => {

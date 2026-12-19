@@ -102,7 +102,7 @@ async function runCandidate(candidate: CandidateModel) {
       }
 
       const brief: Brief = {
-        version: 1,
+        version: 2,
         request: c.request,
         intake: { who: "", action: "", byWhen: "" },
         points: parsed.data.points,
@@ -110,6 +110,7 @@ async function runCandidate(candidate: CandidateModel) {
         clientQuestions: [],
         team: [],
         tasks: [],
+        buddyChat: [],
         clarity: 0,
         readback: { status: "draft", corrections: [] },
         createdAt: "",

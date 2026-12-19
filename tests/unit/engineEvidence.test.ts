@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import bakery from "../../fixtures/mockBriefs/bakery.json";
-import type { Brief, Point, Question } from "@/engine/types";
+import type { Point, Question } from "@/engine/types";
 import { findVagueWords } from "@/engine/lexicon";
+import { migrateBrief } from "@/engine/validate";
 import { normalise, verifyPoints, verifyQuote } from "@/engine/verify";
 
-const fixture = bakery as Brief;
+const fixture = migrateBrief(bakery)!;
 const question: Question = {
   id: "Q1", pointId: "P1", askedTo: "me", type: "pin_down",
   text: "When is launch?", why: "Set a date", quickReplies: [], answer: "By Friday",

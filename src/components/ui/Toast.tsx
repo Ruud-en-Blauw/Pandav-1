@@ -54,7 +54,7 @@ function ToastPill({
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="glass-thick pointer-events-auto flex items-center gap-2 rounded-full py-1 pr-1 pl-5 font-sans text-sm text-foreground transition-opacity duration-200 ease-out motion-reduce:transition-none"
+      className="glass-thick pointer-events-auto flex items-center gap-2 rounded-full py-1 pr-1 pl-5 font-sans text-sm text-foreground animate-in fade-in-0 slide-in-from-bottom-2 duration-200 ease-out motion-reduce:slide-in-from-bottom-0"
     >
       <span className="py-2 font-medium">{message}</span>
       {action ? (
@@ -64,7 +64,7 @@ function ToastPill({
             action.onClick();
             onDone();
           }}
-          className="inline-flex min-h-11 items-center rounded-full px-3 font-sub text-sm font-semibold text-primary underline underline-offset-4 outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center rounded-full px-3 font-sub text-sm font-semibold text-primary underline underline-offset-4 outline-none transition-transform hover:bg-primary/10 active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-ring"
         >
           {action.label}
         </button>
@@ -73,7 +73,7 @@ function ToastPill({
         type="button"
         aria-label="Dismiss"
         onClick={onDone}
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-foreground outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-foreground outline-none transition-transform hover:bg-foreground/10 active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X aria-hidden="true" className="size-4" />
       </button>
@@ -100,11 +100,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      {/* Top on mobile so it never overlaps AdvisorBuddy at the bottom; bottom-center on sm+. */}
+      {/* Bottom on every size: top placement covered the header project row on phones. */}
       <div
         aria-live="polite"
         role="status"
-        className="pointer-events-none fixed inset-x-0 top-16 z-50 flex flex-col items-center gap-2 px-4 sm:top-auto sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))]"
+        className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 px-4 sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))]"
       >
         {toasts.map((t) => (
           <ToastPill

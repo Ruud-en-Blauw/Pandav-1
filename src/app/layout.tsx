@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 // Bundle the fonts at install time so production builds never fetch Google Fonts.
 import "@fontsource-variable/cormorant-garamond";
-import "@fontsource/pinyon-script";
+// Variable fonts are already single files with font-display: swap; Pinyon is limited to latin 400.
+import "@fontsource/pinyon-script/latin-400.css";
 import "@fontsource-variable/montserrat";
 import "@fontsource-variable/source-sans-3";
 import "@fontsource-variable/jetbrains-mono";
@@ -15,8 +16,23 @@ import { AuthProvider } from "@/lib/auth";
 // Runs before first paint so the saved/system theme is applied without a flash.
 const NO_FLASH = `(function(){try{var t=localStorage.getItem("briefready:theme");var d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);var e=document.documentElement;e.classList.toggle("dark",d);e.style.colorScheme=d?"dark":"light"}catch(e){}})()`;
 
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+const SITE_DESCRIPTION =
+  "Turn a messy client request into a brief your team can start from: quote-backed scope, client questions, a team plan and AI hand-off files.";
+
 export const metadata: Metadata = {
-  title: "BriefReady",
+  metadataBase: new URL(APP_URL),
+  title: { default: "BriefReady", template: "%s · BriefReady" },
+  description: SITE_DESCRIPTION,
+  applicationName: "BriefReady",
+  openGraph: {
+    type: "website",
+    siteName: "BriefReady",
+    title: "BriefReady",
+    description: SITE_DESCRIPTION,
+    url: "/",
+  },
+  twitter: { card: "summary", title: "BriefReady", description: SITE_DESCRIPTION },
 };
 
 export const viewport: Viewport = {
