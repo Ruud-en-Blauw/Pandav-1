@@ -5,6 +5,33 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Metric-matched fallbacks: while a web font loads, the local font is scaled to the
+   same widths and line box, so the swap does not move any layout (CLS). */
+@font-face {
+  font-family: "Source Sans 3 Fallback";
+  src: local("Arial"), local("Helvetica"), local("Liberation Sans");
+  size-adjust: 93.77%;
+  ascent-override: 109.2%;
+  descent-override: 42.66%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Cormorant Garamond Fallback";
+  src: local("Times New Roman"), local("Times"), local("Liberation Serif");
+  size-adjust: 96.98%;
+  ascent-override: 95.28%;
+  descent-override: 29.59%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Montserrat Fallback";
+  src: local("Arial"), local("Helvetica"), local("Liberation Sans");
+  size-adjust: 112.83%;
+  ascent-override: 85.79%;
+  descent-override: 22.25%;
+  line-gap-override: 0%;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -35,10 +62,10 @@
   --color-status-missing: var(--status-missing);
   --color-brand-amber: var(--luna-aqua);
   --color-elevated: var(--elevated);
-  --font-display: 'Cormorant Garamond Variable', serif;
+  --font-display: 'Cormorant Garamond Variable', 'Cormorant Garamond Fallback', serif;
   --font-accent: 'Pinyon Script', cursive;
-  --font-sub: 'Montserrat Variable', 'Montserrat', sans-serif;
-  --font-sans: 'Source Sans 3 Variable', 'Source Sans 3', system-ui, sans-serif;
+  --font-sub: 'Montserrat Variable', 'Montserrat', 'Montserrat Fallback', sans-serif;
+  --font-sans: 'Source Sans 3 Variable', 'Source Sans 3', 'Source Sans 3 Fallback', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
   /* Legacy aliases so existing call sites keep working until pages are restyled. */
   --font-heading: var(--font-display);

@@ -98,13 +98,13 @@ test.describe("security-breaker", () => {
       "/api/scope-check",
     ];
 
-    await test.step("WIP stub routes return 501 without stack traces", async () => {
+    await test.step("removed stub routes return 404 without stack traces", async () => {
       for (const path of wipRoutes) {
         const res = await request.post(path, {
           headers: { "content-type": "application/json" },
           data: JSON.stringify({}),
         });
-        expect.soft(res.status(), `${path} status`).toBe(501);
+        expect.soft(res.status(), `${path} status`).toBe(404);
         const text = await res.text();
         expect.soft(text, `${path} stack trace`).not.toMatch(/\bat\s+\S+\s+\(/);
       }

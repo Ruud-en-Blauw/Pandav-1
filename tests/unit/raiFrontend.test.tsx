@@ -12,8 +12,6 @@ import { ErrorState } from "@/components/ui/error-state";
 import { ModeSegmentedControl } from "@/components/feedback/ModeTag";
 import { Quote } from "@/components/feedback/Quote";
 import { StatusChip } from "@/components/feedback/StatusChip";
-import { UnderConstruction } from "@/components/wip/UnderConstruction";
-import IntakePage from "@/app/(workspace)/intake/page";
 import ReviewPage from "@/app/(workspace)/review/page";
 import ReadbackPage from "@/app/readback/page";
 import TeamPage from "@/app/team/page";
@@ -268,63 +266,5 @@ describe("TeamPage", () => {
       (v) => v.impact === "serious" || v.impact === "critical"
     );
     expect(seriousOrCritical).toHaveLength(0);
-  });
-});
-
-describe("UnderConstruction & WIP entry points", () => {
-  it("renders all three UnderConstruction variants with exact copy and zero axe violations", async () => {
-    const onTry = vi.fn();
-    const { container } = render(
-      <div>
-        <UnderConstruction feature="scope-check" onTry={onTry} />
-        <UnderConstruction feature="client-link" onTry={onTry} />
-        <UnderConstruction feature="intake-import" onTry={onTry} />
-      </div>
-    );
-
-    expect(screen.getAllByText("Under construction")).toHaveLength(3);
-    expect(screen.getAllByText("Coming soon")).toHaveLength(3);
-    expect(
-      screen.getByText(/scope-creep detector is still under construction/i)
-    ).toBeTruthy();
-    expect(screen.getByText(/laying the cable between you and your client/i)).toBeTruthy();
-    expect(screen.getByText(/make it pop.*make it pink/i)).toBeTruthy();
-
-    fireEvent.click(screen.getAllByRole("button", { name: "Try it anyway" })[0]);
-    expect(onTry).toHaveBeenCalledTimes(1);
-
-    const results = await axe.run(container);
-    const seriousOrCritical = results.violations.filter(
-      (v) => v.impact === "serious" || v.impact === "critical"
-    );
-    expect(seriousOrCritical).toHaveLength(0);
-  });
-
-  it("wires Readback Share live link button to POST /api/client-link", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: false,
-      status: 501,
-      json: async () => ({
-        wip: true,
-        feature: "client-link",
-        message: "Client live link is planned for a later release.",
-      }),
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    render(wrap(<ReadbackPage />));
-    fireEvent.click(await screen.findByRole("button", { name: "Share live link" }));
-    fireEvent.click(screen.getByRole("button", { name: "Try it anyway" }));
-
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith("/api/client-link", { method: "POST" })
-    );
-    expect(await screen.findByText("Client live link is planned for a later release.")).toBeTruthy();
-  });
-
-  it("renders Voice note or chat export tab on Intake", async () => {
-    render(wrap(<IntakePage />, { ...sample, request: "" }));
-    const tab = await screen.findByRole("tab", { name: "Voice note or chat export" });
-    expect(tab).toBeTruthy();
   });
 });

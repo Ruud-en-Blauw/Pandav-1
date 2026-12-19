@@ -23,11 +23,6 @@ export function Footer() {
                   Try the demo
                 </Link>
               </li>
-              <li>
-                <Link href="/dashboard#planned-features" className="inline-flex min-h-11 min-w-11 items-center text-base text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  What&apos;s next
-                </Link>
-              </li>
             </ul>
           </nav>
           <div>
