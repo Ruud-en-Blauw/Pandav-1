@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { getDb } from "@/lib/db";
 
 const DEV_SECRET = "dev-only-better-auth-secret-change-in-production-32chars";
 const MIN_SECRET_LENGTH = 32;
@@ -30,15 +31,33 @@ function createAuth() {
     socialProviders.github = { clientId: githubId, clientSecret: githubSecret };
   }
 
+  const baseURL =
+    process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const database = getDb();
+
   return betterAuth({
-    baseURL: process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+    baseURL,
     secret: resolveAuthSecret(),
+    trustedOrigins: [baseURL],
+    // With a database, sessions are stored server-side so they can be listed,
+    // revoked and deleted; the short cookie cache only saves DB round trips.
+    // Without one (tests, keyless builds) Better Auth stays stateless.
+    ...(database ? { database } : {}),
     session: {
+      expiresIn: 30 * 24 * 60 * 60,
+      updateAge: 24 * 60 * 60,
+      freshAge: 5 * 60,
       cookieCache: {
         enabled: true,
-        maxAge: 7 * 24 * 60 * 60,
+        maxAge: database ? 5 * 60 : 7 * 24 * 60 * 60,
         strategy: "jwe",
       },
+    },
+    user: {
+      deleteUser: { enabled: Boolean(database) },
+    },
+    advanced: {
+      defaultCookieAttributes: { httpOnly: true, sameSite: "lax", secure: baseURL.startsWith("https://") },
     },
     socialProviders,
   });
@@ -47,7 +66,7 @@ function createAuth() {
 let instance: ReturnType<typeof createAuth> | undefined;
 
 /**
- * Lazy Better Auth singleton (stateless, no database; encrypted cookie cache).
+ * Lazy Better Auth singleton. Uses Postgres when DATABASE_URL is set.
  * Construction, and so the production secret check, happens on first request.
  */
 export function getAuth(): ReturnType<typeof createAuth> {
