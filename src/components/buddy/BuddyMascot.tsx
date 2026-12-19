@@ -124,14 +124,14 @@ function Accent({ kind }: { kind: MoodFace["accent"] }) {
 
 function Face({ face, gap, mouthY }: { face: MoodFace; gap: number; mouthY: number }) {
   return (
-    <>
+    <g className="buddy-mascot__face">
       <g className={face.blinks ? "buddy-mascot__eyes buddy-mascot__eyes--blink" : "buddy-mascot__eyes"}>
         <Eyes shape={face.eyes} gap={gap} />
       </g>
       <g className="buddy-mascot__mouth">
         <Mouth shape={face.mouth} y={mouthY} />
       </g>
-    </>
+    </g>
   );
 }
 
@@ -223,19 +223,29 @@ export function BuddyMascot({
     .join(" ");
 
   return (
-    <svg
-      viewBox="0 0 48 48"
-      width="40"
-      height="40"
-      aria-hidden="true"
-      focusable="false"
-      data-buddy-state={state}
-      data-buddy-mood={shownMood}
-      data-buddy-embodiment={embodiment}
-      className={classes}
-    >
-      <Body embodiment={embodiment} face={muted ? { ...face, accent: "none" } : face} muted={muted} />
-      <Accent kind={muted ? "none" : face.accent} />
-    </svg>
+    <span className="buddy-mascot__wrap relative inline-flex shrink-0 items-center justify-center" aria-hidden="true">
+      <svg
+        viewBox="0 0 48 48"
+        width="40"
+        height="40"
+        aria-hidden="true"
+        focusable="false"
+        data-buddy-state={state}
+        data-buddy-mood={shownMood}
+        data-buddy-embodiment={embodiment}
+        className={classes}
+      >
+        <Body embodiment={embodiment} face={muted ? { ...face, accent: "none" } : face} muted={muted} />
+        <Accent kind={muted ? "none" : face.accent} />
+      </svg>
+      {shownMood === "celebrating" && !muted ? (
+        <span className="buddy-sparkles" aria-hidden="true">
+          <span className="buddy-sparkle buddy-sparkle--1" />
+          <span className="buddy-sparkle buddy-sparkle--2" />
+          <span className="buddy-sparkle buddy-sparkle--3" />
+          <span className="buddy-sparkle buddy-sparkle--4" />
+        </span>
+      ) : null}
+    </span>
   );
 }

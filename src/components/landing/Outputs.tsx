@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { StatusBadge, type EvidenceStatus } from "./StatusBadge";
 
 type Output = {
@@ -45,7 +46,7 @@ const OUTPUTS: Output[] = [
 export function Outputs() {
   return (
     <section aria-labelledby="outputs-title" className="bg-background px-4 py-12 sm:px-6 md:py-16 lg:px-8">
-      <div className="mx-auto max-w-[1200px]">
+      <Reveal className="mx-auto max-w-[1200px]">
         <p className="font-sub text-xs font-semibold uppercase tracking-[0.04em] text-primary">
           What you walk away with
         </p>
@@ -85,7 +86,7 @@ export function Outputs() {
             </li>
           ))}
         </ul>
-      </div>
+      </Reveal>
     </section>
   );
 }

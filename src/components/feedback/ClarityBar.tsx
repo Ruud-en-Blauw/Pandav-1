@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { useCountUp } from "@/components/motion/useCountUp";
 
@@ -15,8 +16,21 @@ export function ClarityBar({
   const safe = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
   const percent = Math.round(safe * 100);
   const targetMet = percent >= CLARITY_TARGET_PERCENT;
-  // The number counts up (400ms); the bar width transitions with the same timing.
+  // The number counts up (400ms); the bar scale transitions with the same timing.
   const shown = useCountUp(percent, 400);
+
+  const prevTargetMetRef = useRef(targetMet);
+  const [pulseTarget, setPulseTarget] = useState(false);
+
+  useEffect(() => {
+    const wasMet = prevTargetMetRef.current;
+    prevTargetMetRef.current = targetMet;
+    if (!wasMet && targetMet) {
+      setPulseTarget(true);
+      const timer = window.setTimeout(() => setPulseTarget(false), 600);
+      return () => window.clearTimeout(timer);
+    }
+  }, [targetMet]);
 
   return (
     <div
@@ -41,10 +55,10 @@ export function ClarityBar({
           className={`relative w-full overflow-hidden rounded-full bg-accent ${compact ? "h-2.5" : "h-3.5"}`}
         >
           <div
-            className={`h-full rounded-full transition-[width,background-color] duration-[400ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${
+            className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-[400ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none ${
               targetMet ? "bg-status-confirmed" : "bg-primary"
             }`}
-            style={{ width: `${percent}%` }}
+            style={{ transform: `scaleX(${safe})` }}
           />
           <span
             aria-hidden="true"
@@ -54,7 +68,11 @@ export function ClarityBar({
         </div>
       </div>
       {targetMet ? (
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-confirmed-bg px-2.5 py-0.5 font-sans text-xs font-semibold text-confirmed-fg">
+        <span
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full bg-confirmed-bg px-2.5 py-0.5 font-sans text-xs font-semibold text-confirmed-fg ${
+            pulseTarget ? "clarity-target-pulse" : ""
+          }`}
+        >
           <Check aria-hidden="true" className="size-3.5" />
           Target {CLARITY_TARGET_PERCENT}% met
         </span>

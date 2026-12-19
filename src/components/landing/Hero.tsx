@@ -1,6 +1,13 @@
+import { Fragment, type CSSProperties } from "react";
 import Link from "next/link";
 import { Backdrop, GlassButton } from "@/components/glass";
 import { PasteAndWatch } from "./PasteAndWatch";
+
+const HERO_GROUPS = [
+  "Turn a messy",
+  "client request",
+  "into a project brief",
+];
 
 export function Hero() {
   return (
@@ -17,7 +24,17 @@ export function Hero() {
             id="hero-title"
             className="font-display text-[2.5rem] leading-[2.75rem] font-semibold tracking-[-0.01em] text-foreground sm:text-[3.5rem] sm:leading-[3.75rem]"
           >
-            Turn a messy client request into a project brief
+            {HERO_GROUPS.map((group, index) => (
+              <Fragment key={group}>
+                {index > 0 ? " " : null}
+                <span
+                  className="hero-rise inline-block"
+                  style={{ "--i": index } as CSSProperties}
+                >
+                  {group}
+                </span>
+              </Fragment>
+            ))}
           </h1>
           <p className="max-w-[60ch] font-sans text-lg leading-7 text-foreground">
             Paste what the client sent. Get quote-backed scope, questions and a plan.

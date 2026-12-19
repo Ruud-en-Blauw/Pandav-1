@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { BuddyChatResponseSchema } from "@/ai/schemas";
@@ -16,6 +16,7 @@ import {
   type BuddyEmbodiment,
 } from "./moods";
 import { projectBriefForBuddy } from "./projectBrief";
+import { timeOfDayGreeting } from "./rules";
 
 const MAX_CHARS = 1000;
 const COUNTER_FROM = 800;
@@ -276,6 +277,7 @@ export function BuddyChatPanel({
   const lastAssistantId = [...messages].reverse().find((m) => m.role === "assistant")?.id;
   const pointById = new Map(brief.points.map((p) => [p.id, p]));
   const counterVisible = draft.length >= COUNTER_FROM;
+  const greeting = useMemo(() => timeOfDayGreeting(new Date()), []);
 
   return (
     <section
@@ -333,6 +335,7 @@ export function BuddyChatPanel({
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 select-text">
         {!hasContent ? (
           <div className="space-y-2">
+            <p className="text-sm font-medium text-foreground">{greeting}</p>
             <p className="text-sm text-muted-foreground">
               The Buddy answers from your brief. Add a client request first.
             </p>
@@ -344,9 +347,12 @@ export function BuddyChatPanel({
             </Link>
           </div>
         ) : messages.length === 0 && !loading ? (
-          <p className="text-sm text-muted-foreground">
-            Ask what is unclear, what to ask the client, or where a requirement came from.
-          </p>
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-foreground">{greeting}</p>
+            <p className="text-sm text-muted-foreground">
+              Ask what is unclear, what to ask the client, or where a requirement came from.
+            </p>
+          </div>
         ) : null}
 
         {messages.map((m) => {

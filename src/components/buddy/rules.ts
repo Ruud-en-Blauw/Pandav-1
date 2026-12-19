@@ -278,3 +278,11 @@ export function selectBuddyQuip(ctx: BuddyQuipContext): BuddyQuip | null {
   if (!id || (!urgent && ctx.usedIds.includes(id))) return null;
   return { id, text: QUIPS[id] };
 }
+
+export function timeOfDayGreeting(date: Date): string {
+  const hour = date.getHours();
+  if (hour >= 5 && hour <= 11) return "Morning! Fresh brief, fresh coffee?";
+  if (hour >= 12 && hour <= 16) return "Afternoon. Let's untangle a request.";
+  if (hour >= 17 && hour <= 21) return "Evening shift? I'll keep it quick.";
+  return "Burning the midnight oil? I'm here.";
+}

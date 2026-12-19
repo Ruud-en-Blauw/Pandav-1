@@ -1,3 +1,5 @@
+import { Reveal } from "@/components/ui/Reveal";
+
 const FEATURES = [
   {
     title: "Buddy chat",
@@ -16,19 +18,24 @@ const FEATURES = [
 export function MoreFeatures() {
   return (
     <section aria-labelledby="more-title" className="bg-background px-4 py-12 sm:px-6 md:py-16 lg:px-8">
-      <div className="mx-auto max-w-[1200px]">
+      <Reveal className="mx-auto max-w-[1200px]">
         <h2 id="more-title" className="font-display text-[28px] leading-[34px] font-semibold text-foreground">
           Built into every brief
         </h2>
         <ul className="mt-8 grid gap-4 md:grid-cols-3 md:gap-6">
-          {FEATURES.map((feature) => (
-            <li key={feature.title} className="rounded-lg border border-border bg-card p-4 sm:p-6">
+          {FEATURES.map((feature, index) => (
+            <Reveal
+              key={feature.title}
+              as="li"
+              delay={index * 80}
+              className="rounded-lg border border-border bg-card p-4 sm:p-6"
+            >
               <h3 className="font-sans text-xl leading-7 font-semibold text-card-foreground">{feature.title}</h3>
               <p className="mt-2 font-sans text-base leading-[26px] text-card-foreground">{feature.body}</p>
-            </li>
+            </Reveal>
           ))}
         </ul>
-      </div>
+      </Reveal>
     </section>
   );
 }
