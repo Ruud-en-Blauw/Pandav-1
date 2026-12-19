@@ -4,10 +4,12 @@ Method: Lighthouse 12.8.2 via npx, mobile preset, performance only, production b
 
 | Page | Score before → after | LCP ms | CLS | TBT ms |
 |---|---|---|---|---|
-| / | 91 → 89 | 3299 → 3177 | 0.010 → 0.114 | 122 → 0 |
-| /intake | 85 → 89 | 3943 → 3631 | 0.001 → 0.002 | 136 → 0 |
-| /interview | 87 → 88 | 3809 → 3783 | 0.001 → 0.000 | 142 → 0 |
-| /dashboard | 84 → 83 | 3089 → 3322 | 0.189 → 0.189 | 9 → 0 |
+| / | 91 → 92 | 3299 → 3182 | 0.010 → 0.000 | 122 → 0 |
+| /intake | 85 → 88 | 3943 → 3799 | 0.001 → 0.000 | 136 → 0 |
+| /interview | 87 → 90 | 3809 → 3572 | 0.001 → 0.000 | 142 → 0 |
+| /dashboard | 84 → 91 | 3089 → 3335 | 0.189 → 0.000 | 9 → 26 |
+
+"After" is the final run on commit 329e441 (2026-12-19).
 
 ## Fixes applied
 - Fonts: removed undefined `Capri` / `Red Velvet` references (`src/app/globals.css`); Pinyon limited to latin-400.
@@ -15,13 +17,13 @@ Method: Lighthouse 12.8.2 via npx, mobile preset, performance only, production b
 - Autosave serialises the collection once (`src/engine/store/BriefProvider.tsx`); workflow state and exports memoised (`AppShell.tsx`, `HandoffPanel.tsx`).
 - API: `Cache-Control: no-store` on `/api/*` (`next.config.ts`, `src/lib/routeHelper.ts`); `maxDuration = 45` on AI routes; upstream AI fetch aborted on client abort and timeout (`src/ai/provider.ts`, `routeHelper.ts`); Upstash rate-limit fetch has a 500 ms timeout.
 - Homepage demo is CSS-only (no JS), hero text server-rendered.
+- CLS: metric-matched `@font-face` fallbacks for Source Sans 3, Cormorant Garamond and Montserrat (`src/app/globals.css`); dashboard loading skeleton sized like the empty-state card (`DashboardView.tsx`).
 
 ## Open
-- `/` CLS rose to 0.114 with the new homepage demo panel; `/dashboard` CLS 0.189 unchanged. Both need reserved space for late-mounting content.
 - LCP still above 2.5 s on all pages on throttled mobile.
 
 ## Not applicable / declined
 - Images: the app ships no raster images.
 - Database query items: no database (briefs live in localStorage).
 - CDN/region: deploy region not changed (needs your approval).
-- `liquid-glass-react`: unused dependency, kept until you approve removal.
+- `liquid-glass-react`: removed after approval (unused).
