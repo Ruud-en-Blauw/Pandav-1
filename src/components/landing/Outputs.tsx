@@ -49,7 +49,7 @@ export function Outputs() {
         <p className="font-sub text-xs font-semibold uppercase tracking-[0.04em] text-primary">
           What you walk away with
         </p>
-        <h2 id="outputs-title" className="mt-2 font-display text-[28px] leading-[34px] font-semibold text-foreground">
+        <h2 id="outputs-title" className="mt-2 font-display text-[1.75rem] leading-[2.125rem] font-semibold text-foreground">
           What you get
         </h2>
         <ul className="mt-8 grid gap-4 md:grid-cols-2 md:gap-6">
@@ -62,7 +62,7 @@ export function Outputs() {
                   {output.rows.map((row) => (
                     <li
                       key={row.label}
-                      className="flex items-center justify-between gap-3 font-sans text-sm leading-5 text-card-foreground"
+                      className="flex flex-wrap items-center justify-between gap-3 font-sans text-sm leading-5 text-card-foreground"
                     >
                       <span className="min-w-0">{row.label}</span>
                       <StatusBadge status={row.status} />

@@ -6,7 +6,7 @@ import { Progress } from "@/components/ui/progress";
 export function ClarityCard() {
   return (
     <GlassPanel variant="thick" className="w-full max-w-sm p-6">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-sub text-sm font-semibold uppercase tracking-[.08em] text-primary">
           Example: clarity target
         </p>
@@ -14,7 +14,7 @@ export function ClarityCard() {
           Target 80% met
         </span>
       </div>
-      <p className="mt-3 font-display text-5xl leading-none text-foreground" aria-hidden="true">
+      <p className="mt-3 font-display text-[clamp(2rem,10vw,3rem)] leading-none text-foreground" aria-hidden="true">
         36% → 84%
       </p>
       <p className="mt-1 font-sans text-xs text-muted-foreground">Illustrative sample brief, before and after the interview.</p>

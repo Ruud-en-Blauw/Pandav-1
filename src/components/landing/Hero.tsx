@@ -15,7 +15,7 @@ export function Hero() {
           </p>
           <h1
             id="hero-title"
-            className="font-display text-[40px] leading-[44px] font-semibold tracking-[-0.01em] text-foreground sm:text-[56px] sm:leading-[60px]"
+            className="font-display text-[2.5rem] leading-[2.75rem] font-semibold tracking-[-0.01em] text-foreground sm:text-[3.5rem] sm:leading-[3.75rem]"
           >
             Turn a messy client request into a project brief
           </h1>

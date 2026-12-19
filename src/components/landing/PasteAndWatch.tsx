@@ -49,7 +49,7 @@ export function PasteAndWatch() {
               <li
                 key={point.label}
                 style={delay(i)}
-                className="demo-row flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2.5"
+                className="demo-row flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2.5"
               >
                 <span className="min-w-0 font-sans text-sm leading-5 font-semibold text-card-foreground">
                   {point.label}

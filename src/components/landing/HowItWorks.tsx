@@ -22,7 +22,7 @@ export function HowItWorks() {
         <p className="font-sub text-xs font-semibold uppercase tracking-[0.04em] text-primary">
           The freelance brief loop
         </p>
-        <h2 id="how-title" className="mt-2 font-display text-[28px] leading-[34px] font-semibold text-foreground">
+        <h2 id="how-title" className="mt-2 font-display text-[1.75rem] leading-[2.125rem] font-semibold text-foreground">
           From request to brief in three steps.
         </h2>
         <ol className="mt-8 grid gap-4 md:grid-cols-3 md:gap-6">
@@ -35,13 +35,13 @@ export function HowItWorks() {
                 {step.number}
               </span>
               <h3 className="mt-3 font-sans text-xl leading-7 font-semibold text-card-foreground">{step.title}</h3>
-              <p className="mt-2 font-sans text-base leading-[26px] text-card-foreground">{step.body}</p>
+              <p className="mt-2 font-sans text-base leading-[1.625rem] text-card-foreground">{step.body}</p>
             </li>
           ))}
         </ol>
         <div className="mt-8 grid items-center gap-6 lg:grid-cols-[1fr_auto]">
           <div className="flex flex-col items-start gap-4">
-            <p className="max-w-[60ch] font-sans text-base leading-[26px] text-foreground">
+            <p className="max-w-[60ch] font-sans text-base leading-[1.625rem] text-foreground">
               Every answer updates the brief and pushes your clarity score toward the 80% target.
             </p>
             <GlassButton href="/intake?demo=1" variant="glass">
