@@ -133,6 +133,11 @@ export async function parseAndRunAiRoute<TReq, TRes>(
 
     const validated = resSchema.safeParse(rawResult);
     if (!validated.success) {
+      // Field paths only: never log the request or the model's text.
+      console.warn(
+        "[ai] response failed route schema:",
+        validated.error.issues.slice(0, 8).map((i) => `${i.path.join(".")}: ${i.code}`).join("; ")
+      );
       return apiError("AI_INVALID", "Invalid AI response", 502);
     }
 
@@ -142,6 +147,7 @@ export async function parseAndRunAiRoute<TReq, TRes>(
       return apiError("AI_TIMEOUT", "AI request timed out", 504);
     }
     if (err instanceof AiInvalidError) {
+      console.warn("[ai] invalid provider response:", err.message.slice(0, 500));
       return apiError("AI_INVALID", "Invalid AI response", 502);
     }
     if (err instanceof AiNotConfiguredError) {

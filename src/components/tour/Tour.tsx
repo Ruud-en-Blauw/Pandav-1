@@ -155,6 +155,30 @@ export function Tour() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, ready]);
 
+  // The demo brief can render after the tour starts (?demo=1 loads it on mount).
+  // While still on the first intake step, switch to the loaded-intake steps once
+  // its anchor appears, so the guide never describes an empty paste box.
+  useEffect(() => {
+    if (!running || page !== "intake" || useLoadedIntake || index !== 0) return;
+    const found = () => Boolean(document.querySelector('[data-tour="intake-loaded-request"]'));
+    if (found()) {
+      setUseLoadedIntake(true);
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      if (found()) {
+        setUseLoadedIntake(true);
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const stop = window.setTimeout(() => observer.disconnect(), 5000);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(stop);
+    };
+  }, [running, page, useLoadedIntake, index]);
+
   // Viewport size.
   useEffect(() => {
     const onResize = () => setVp({ w: window.innerWidth, h: window.innerHeight });
