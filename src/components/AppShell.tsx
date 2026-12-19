@@ -139,6 +139,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       <span className="sr-only">{identity.name}</span>
       <GlassButton
         variant="glass"
+        href="/account"
+        onClick={() => setMoreOpen(false)}
+      >
+        Account
+      </GlassButton>
+      <GlassButton
+        variant="glass"
         onClick={() => {
           setMoreOpen(false);
           void signOut().then(() => router.push("/"));

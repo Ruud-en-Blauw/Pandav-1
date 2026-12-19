@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { GlassButton } from "@/components/glass";
+import { Reveal } from "@/components/ui/Reveal";
 
 export function Closing() {
   return (
     <section aria-labelledby="closing-title" className="bg-background px-4 pt-12 pb-16 sm:px-6 md:pt-16 md:pb-24 lg:px-8">
-      <div className="mx-auto flex max-w-[1200px] flex-col items-start gap-6 rounded-xl border border-border bg-elevated p-6 sm:p-8 md:p-12">
+      <Reveal className="mx-auto flex max-w-[1200px] flex-col items-start gap-6 rounded-xl border border-border bg-elevated p-6 sm:p-8 md:p-12">
         <h2
           id="closing-title"
           className="max-w-[20ch] font-display text-[32px] leading-[38px] font-semibold tracking-[-0.01em] text-foreground sm:text-[40px] sm:leading-[46px]"
@@ -22,7 +23,7 @@ export function Closing() {
             Try with a sample request
           </Link>
         </div>
-      </div>
+      </Reveal>
     </section>
   );
 }

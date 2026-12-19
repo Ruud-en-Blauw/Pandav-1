@@ -7,6 +7,19 @@ export * from "@/engine/schemas";
 export * from "@/engine/api";
 export { ExtractIntakeSchema as IntakeSchema } from "@/engine/api";
 
+// Local export shadows the star re-export so server codes can grow here.
+export const ApiErrorCodeSchema = z.enum([
+  "BAD_INPUT",
+  "RATE_LIMITED",
+  "AI_TIMEOUT",
+  "AI_INVALID",
+  "AI_QUOTA",
+  "AI_BLOCKED",
+  "AI_NOT_CONFIGURED",
+  "INTERNAL",
+]);
+export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
+
 // Existing route clients may submit mixed points. The route marks those tasks
 // on hold. New callers use the confirmed-only request in engine/api.
 export const TeamSplitRequestSchema = ConfirmedTeamSplit.extend({

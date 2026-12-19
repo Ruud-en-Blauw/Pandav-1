@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { redirect } from "next/navigation";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import SignInPage from "@/app/signin/page";
 import ConsentPage from "@/app/signin/consent/page";
-import { KEY } from "@/lib/demoAuth";
 
 const nav = vi.hoisted(() => ({
   push: vi.fn(),
@@ -14,6 +14,9 @@ const nav = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push }),
   useSearchParams: () => new URLSearchParams(nav.query),
+  redirect: vi.fn((url: string) => {
+    throw new Error(`NEXT_REDIRECT ${url}`);
+  }),
 }));
 
 // Plain elements so the tests do not depend on WebGL or liquid-glass rendering.
@@ -76,41 +79,23 @@ afterEach(() => {
   cleanup();
 });
 
-describe("/signin", () => {
-  it("renders both OAuth links with the demo consent hrefs", () => {
+describe("/signin (local mode)", () => {
+  it("shows the honest not-enabled note, no provider buttons, no simulated badge", () => {
     render(<SignInPage />);
-
-    expect(screen.getByRole("link", { name: /Continue with Google \(demo\)/ }).getAttribute("href")).toBe(
-      "/signin/consent?p=google",
-    );
-    expect(screen.getByRole("link", { name: /Continue with GitHub \(demo\)/ }).getAttribute("href")).toBe(
-      "/signin/consent?p=github",
-    );
+    expect(
+      screen.getByText(
+        "Sign-in is not enabled on this deployment yet. You can use BriefReady without an account; your briefs stay in this browser.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("Simulated sign-in")).toBeNull();
+    expect(screen.queryByText(/demo/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Continue with/ })).toBeNull();
+    expect(screen.queryByLabelText("Email")).toBeNull();
   });
 
-  it("shows the Simulated sign-in badge before provider links in demo mode and renders providers from useAuth", () => {
+  it("does not write anything to storage or cookies on render", () => {
     render(<SignInPage />);
-    const badge = screen.getByText("Simulated sign-in");
-    const firstProvider = screen.getAllByRole("link", { name: /^Continue with .* \(demo\)$/ })[0];
-    expect(badge).toBeTruthy();
-    expect(Boolean(badge.compareDocumentPosition(firstProvider) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
-    expect(screen.getAllByRole("link", { name: /^Continue with .* \(demo\)$/ })).toHaveLength(2);
-  });
-
-  it("does not write any identity to storage on render", () => {
-    render(<SignInPage />);
-    expect(window.sessionStorage.getItem(KEY)).toBeNull();
-    expect(window.sessionStorage.length).toBe(0);
-  });
-
-  it("sends the email form to consent without storing the address", () => {
-    render(<SignInPage />);
-
-    const input = screen.getByLabelText("Email") as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "person@studio.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send magic link (demo)" }));
-
-    expect(nav.push).toHaveBeenCalledWith("/signin/consent?p=email");
     expect(window.sessionStorage.length).toBe(0);
     expect(window.localStorage.length).toBe(0);
     expect(document.cookie).toBe("");
@@ -122,36 +107,26 @@ describe("/signin", () => {
   });
 });
 
+describe("/signin (better-auth mode)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows Continue with Google and renders a generic role=alert when sign-in fails", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AUTH_MODE", "better-auth");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) }));
+    render(<SignInPage />);
+    expect(screen.queryByText(/not enabled/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Continue with Google/ }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("Sign-in did not work. Please try again.");
+  });
+});
+
 describe("/signin/consent", () => {
-  it("with p=google shows Allow and keeps storage empty until Allow is pressed", async () => {
-    nav.query = "p=google";
-    render(<ConsentPage />);
-
-    const allow = screen.getByRole("button", { name: "Allow" });
-    expect(allow).toBeTruthy();
-    expect(window.sessionStorage.getItem(KEY)).toBeNull();
-
-    fireEvent.click(allow);
-
-    const stored = JSON.parse(window.sessionStorage.getItem(KEY) ?? "null");
-    expect(stored.provider).toBe("google");
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/intake"));
-  });
-
-  it("with an unknown provider shows the unknown message and no Allow button", () => {
-    nav.query = "p=evil";
-    render(<ConsentPage />);
-
-    expect(screen.getByText("Unknown sign-in option.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Back to sign in" }).getAttribute("href")).toBe("/signin");
-    expect(window.sessionStorage.length).toBe(0);
-  });
-
-  it("Cancel links back to /signin", () => {
-    nav.query = "p=github";
-    render(<ConsentPage />);
-
-    expect(screen.getByRole("link", { name: "Cancel" }).getAttribute("href")).toBe("/signin");
+  it("redirects to /signin", () => {
+    expect(() => ConsentPage()).toThrow(/NEXT_REDIRECT/);
+    expect(redirect).toHaveBeenCalledWith("/signin");
   });
 });

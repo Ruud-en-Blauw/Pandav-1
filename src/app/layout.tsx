@@ -12,6 +12,7 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { AppShell } from "@/components/AppShell";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { AuthProvider } from "@/lib/auth";
+import { Tour } from "@/components/tour/Tour";
 
 // Runs before first paint so the saved/system theme is applied without a flash.
 const NO_FLASH = `(function(){try{var t=localStorage.getItem("briefready:theme");var d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);var e=document.documentElement;e.classList.toggle("dark",d);e.style.colorScheme=d?"dark":"light"}catch(e){}})()`;
@@ -58,6 +59,7 @@ export default function RootLayout({
             <BriefProvider>
               <ToastProvider>
                 <AppShell>{children}</AppShell>
+                <Tour />
               </ToastProvider>
             </BriefProvider>
           </AuthProvider>

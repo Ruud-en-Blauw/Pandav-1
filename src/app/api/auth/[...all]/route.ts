@@ -1,17 +1,24 @@
 import { NextResponse } from "next/server";
 import { toNextJsHandler } from "better-auth/next-js";
-import { auth } from "@/lib/betterAuth";
+import { getAuth } from "@/lib/betterAuth";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_AUTH_BODY_BYTES = 65_536;
-const handler = toNextJsHandler(auth);
+let cached: ReturnType<typeof toNextJsHandler> | undefined;
+function getHandler(): ReturnType<typeof toNextJsHandler> {
+  cached ??= toNextJsHandler(getAuth());
+  return cached;
+}
 
-export const GET = handler.GET;
+export async function GET(req: Request): Promise<Response> {
+  return getHandler().GET(req);
+}
 
 export async function POST(req: Request): Promise<Response> {
   if (req.body === null) {
-    return handler.POST(req);
+    return getHandler().POST(req);
   }
 
   const reader = req.body.getReader();
@@ -49,5 +56,5 @@ export async function POST(req: Request): Promise<Response> {
     headers: req.headers,
     body: combined,
   });
-  return handler.POST(boundedReq);
+  return getHandler().POST(boundedReq);
 }

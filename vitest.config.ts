@@ -6,12 +6,14 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: "jsdom",
-    setupFiles: ["tests/setup/nextDynamic.tsx"],
+    setupFiles: ["tests/setup/env.ts", "tests/setup/nextDynamic.tsx"],
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
   },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // server-only throws outside a React Server Component; tests import server code directly.
+      "server-only": path.resolve(__dirname, "./tests/setup/serverOnly.ts"),
     },
   },
 });

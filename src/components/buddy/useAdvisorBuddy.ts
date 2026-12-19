@@ -11,6 +11,7 @@ import {
   type BuddySignalId,
   type BuddyTip,
 } from "./rules";
+import { DEFAULT_BUDDY_EMBODIMENT, type BuddyEmbodiment } from "./moods";
 import {
   readBuddyPosition,
   readBuddyPrefs,
@@ -205,6 +206,13 @@ export function useAdvisorBuddy(options: UseAdvisorBuddyOptions = {}) {
     }));
   }, [updatePrefs]);
 
+  const setEmbodiment = useCallback(
+    (next: BuddyEmbodiment) => {
+      updatePrefs((prev) => ({ ...prev, embodiment: next }));
+    },
+    [updatePrefs]
+  );
+
   const setPosition = useCallback((next: BuddyPosition) => {
     if (!Number.isFinite(next.x) || !Number.isFinite(next.y)) return;
     const rounded = { x: Math.round(next.x), y: Math.round(next.y) };
@@ -223,6 +231,9 @@ export function useAdvisorBuddy(options: UseAdvisorBuddyOptions = {}) {
 
   return {
     tip,
+    idleMs,
+    embodiment: prefs.embodiment ?? DEFAULT_BUDDY_EMBODIMENT,
+    setEmbodiment,
     hydrated,
     muted,
     snoozed,

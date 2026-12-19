@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { StatusBadge, type EvidenceStatus } from "./StatusBadge";
 
 type Output = {
@@ -45,14 +46,14 @@ const OUTPUTS: Output[] = [
 export function Outputs() {
   return (
     <section aria-labelledby="outputs-title" className="bg-background px-4 py-12 sm:px-6 md:py-16 lg:px-8">
-      <div className="mx-auto max-w-[1200px]">
+      <Reveal className="mx-auto max-w-[1200px]">
         <p className="font-sub text-xs font-semibold uppercase tracking-[0.04em] text-primary">
           What you walk away with
         </p>
         <h2 id="outputs-title" className="mt-2 font-display text-[1.75rem] leading-[2.125rem] font-semibold text-foreground">
           What you get
         </h2>
-        <ul className="mt-8 grid gap-4 md:grid-cols-2 md:gap-6">
+        <ul data-tour="landing-outputs" className="mt-8 grid gap-4 md:grid-cols-2 md:gap-6">
           {OUTPUTS.map((output) => (
             <li key={output.title} className="rounded-lg border border-border bg-card p-4 sm:p-6">
               <h3 className="font-sans text-xl leading-7 font-semibold text-card-foreground">{output.title}</h3>
@@ -85,7 +86,7 @@ export function Outputs() {
             </li>
           ))}
         </ul>
-      </div>
+      </Reveal>
     </section>
   );
 }

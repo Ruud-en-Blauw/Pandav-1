@@ -75,6 +75,9 @@ export const ApiErrorCodeSchema = z.enum([
   "AI_TIMEOUT",
   "AI_INVALID",
   "INTERNAL",
+  "AI_QUOTA",
+  "AI_BLOCKED",
+  "AI_NOT_CONFIGURED",
 ]);
 
 export const ApiErrorSchema = z.object({

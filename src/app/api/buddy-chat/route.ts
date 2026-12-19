@@ -1,6 +1,6 @@
 import { verifyBuddyCitation } from "@/engine/verify";
 import type { Brief } from "@/engine/types";
-import { getProvider } from "@/ai/provider";
+import { getProvider, resolveTimeoutMs } from "@/ai/provider";
 import { parseAndRunAiRoute } from "@/ai/routeHelper";
 import {
   BuddyChatRequestSchema,
@@ -8,8 +8,8 @@ import {
 } from "@/ai/schemas";
 
 export const dynamic = "force-dynamic";
-// Above the 30 s AI timeout so clients get the JSON AI_TIMEOUT error, not a platform 504.
-export const maxDuration = 45;
+// AI timeout is 12s + 10 s so clients get the JSON AI_TIMEOUT error, not a platform 504.
+export const maxDuration = 22;
 
 export async function POST(req: Request) {
   return parseAndRunAiRoute(
@@ -35,6 +35,7 @@ export async function POST(req: Request) {
         ),
         rejectedCitations: raw.citations.length - citations.length,
       };
-    }
+    },
+    resolveTimeoutMs("buddy-chat")
   );
 }

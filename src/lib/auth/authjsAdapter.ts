@@ -1,4 +1,4 @@
-import { SessionSchema, type AuthAdapter, type AuthProviderId, type Session } from "./types";
+import { SessionSchema, type AuthAdapter, type AuthProviderId, type Session, type SignInResult } from "./types";
 
 /**
  * Auth.js (NextAuth v5) REST client. Inactive unless NEXT_PUBLIC_AUTH_MODE=authjs.
@@ -121,6 +121,7 @@ export const authjsAdapter: AuthAdapter = {
     const fields: Record<string, string> = { csrfToken, callbackUrl };
     if (provider === "email" && opts?.email) fields.email = opts.email;
     await postForm(`/signin/${encodeURIComponent(provider)}`, fields, callbackUrl);
+    return { ok: true } satisfies SignInResult;
   },
   async signOut(opts) {
     const callbackUrl = opts?.callbackUrl ?? "/";

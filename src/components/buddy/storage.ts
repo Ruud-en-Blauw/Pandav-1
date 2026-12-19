@@ -1,3 +1,4 @@
+import { isBuddyEmbodiment } from "./moods";
 import type { BuddyPrefs } from "./rules";
 
 export const BUDDY_STORAGE_KEY = "briefready:buddy:v1";
@@ -37,6 +38,7 @@ export function readBuddyPrefs(storage?: Pick<Storage, "getItem" | "setItem">): 
     }
     const obj = parsed as Record<string, unknown>;
     return {
+      ...(isBuddyEmbodiment(obj.embodiment) ? { embodiment: obj.embodiment } : {}),
       muted: typeof obj.muted === "boolean" ? obj.muted : DEFAULT_BUDDY_PREFS.muted,
       snoozeUntil:
         typeof obj.snoozeUntil === "number" && Number.isFinite(obj.snoozeUntil)
@@ -67,6 +69,7 @@ export function writeBuddyPrefs(
     dismissedIds: isStringArray(prefs.dismissedIds) ? prefs.dismissedIds : [],
     lastShownAt: Number.isFinite(prefs.lastShownAt) ? prefs.lastShownAt : 0,
     seenTipIds: isStringArray(prefs.seenTipIds) ? prefs.seenTipIds : [],
+    ...(isBuddyEmbodiment(prefs.embodiment) ? { embodiment: prefs.embodiment } : {}),
   };
 
   try {

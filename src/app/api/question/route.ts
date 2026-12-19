@@ -1,4 +1,4 @@
-import { getProvider } from "@/ai/provider";
+import { getProvider, resolveTimeoutMs } from "@/ai/provider";
 import { parseAndRunAiRoute } from "@/ai/routeHelper";
 import {
   QuestionRequestSchema,
@@ -6,8 +6,8 @@ import {
 } from "@/ai/schemas";
 
 export const dynamic = "force-dynamic";
-// Above the 30 s AI timeout so clients get the JSON AI_TIMEOUT error, not a platform 504.
-export const maxDuration = 45;
+// AI timeout is 15s + 10 s so clients get the JSON AI_TIMEOUT error, not a platform 504.
+export const maxDuration = 25;
 
 export async function POST(req: Request) {
   return parseAndRunAiRoute(
@@ -17,6 +17,7 @@ export async function POST(req: Request) {
     async (input) => {
       const provider = getProvider();
       return provider.question(input);
-    }
+    },
+    resolveTimeoutMs("question")
   );
 }

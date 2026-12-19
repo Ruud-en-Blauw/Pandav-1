@@ -9,6 +9,12 @@ const SENSITIVE_KEYS = new Set([
   "intake",
   "body",
   "payload",
+  "brief",
+  "state",
+  "title",
+  "content",
+  "text",
+  "prompt",
 ]);
 
 function scrubValue(value: unknown, depth = 0): unknown {

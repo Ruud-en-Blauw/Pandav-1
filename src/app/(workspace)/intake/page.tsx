@@ -52,10 +52,83 @@ const FIELDS = [
 
 type Intake = Brief["intake"];
 
+/** Server codes the intake screen understands (superset of the shared ErrorState codes). */
+type IntakeErrorCode = ApiErrorCode | "AI_QUOTA" | "AI_BLOCKED" | "AI_NOT_CONFIGURED";
+
+type ExtractPayload = {
+  points?: Point[];
+  error?: { code?: IntakeErrorCode; message?: string };
+};
+
 type ExtractError = {
-  code: ApiErrorCode;
+  code: IntakeErrorCode;
   message?: string;
 };
+
+const MSG_UNREACHABLE =
+  "Could not reach the server. Check your connection and try again. Your text is safe.";
+const MSG_SAVE_FAILED =
+  "We got the result but could not save it. Your text is safe \u2014 try again.";
+
+const CODE_MESSAGES: Record<IntakeErrorCode, string | undefined> = {
+  BAD_INPUT: undefined,
+  RATE_LIMITED: "Too many requests right now. Wait a moment, then try again. Your text is safe.",
+  AI_TIMEOUT: "The analysis took too long. Your text is safe \u2014 try again.",
+  AI_INVALID: undefined,
+  INTERNAL: undefined,
+  AI_QUOTA: "The AI service is at capacity right now. Try again in a little while. Your text is safe.",
+  AI_BLOCKED:
+    "The AI could not process this text. Try rewording it or removing sensitive parts. Your text is safe.",
+  AI_NOT_CONFIGURED: "AI analysis is not set up on this server yet. Your text is safe.",
+};
+
+const DRAFT_KEY = "briefready:intake-draft";
+
+function saveDraft(text: string) {
+  try {
+    window.sessionStorage.setItem(DRAFT_KEY, text);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+function clearDraft() {
+  try {
+    window.sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+function readDraft(): string {
+  try {
+    return window.sessionStorage.getItem(DRAFT_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+const STAGES = ["Reading your request\u2026", "Finding the points\u2026", "Almost done\u2026"];
+
+function ExtractStage() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setI((n) => Math.min(n + 1, STAGES.length - 1)), 2500);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <p aria-live="polite" className="font-sans text-sm text-muted-foreground">
+      {STAGES[i]}
+    </p>
+  );
+}
+
+/** Map intake-only codes onto the codes ErrorState has built-in copy for. */
+function displayCode(code: IntakeErrorCode): ApiErrorCode {
+  return code === "AI_QUOTA" || code === "AI_BLOCKED" || code === "AI_NOT_CONFIGURED"
+    ? "INTERNAL"
+    : code;
+}
 
 type IntakeMachineState =
   | { status: "idle" }
@@ -127,48 +200,57 @@ export default function IntakePage() {
     abortRef.current = controller;
 
     setMachine({ status: "extracting", request, intake });
+    saveDraft(request);
 
+    const fail = (code: IntakeErrorCode, message?: string) =>
+      setMachine({
+        status: "error",
+        error: { code, message },
+        submission: { request, intake },
+      });
+
+    let res: Response;
+    let data: ExtractPayload | null;
     try {
-      const res = await fetch("/api/extract", {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        throw new TypeError("offline");
+      }
+      res = await fetch("/api/extract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ request, intake }),
         signal: controller.signal,
       });
-
-      const data = (await res.json().catch(() => null)) as
-        | { points?: Point[]; error?: { code?: ApiErrorCode; message?: string } }
-        | null;
-
+      data = (await res.json().catch(() => null)) as ExtractPayload | null;
+    } catch (err) {
       if (controller.signal.aborted) return;
+      if (err instanceof Error && err.name === "AbortError") return;
+      fail("INTERNAL", MSG_UNREACHABLE);
+      return;
+    }
 
-      if (!res.ok || !data || !Array.isArray(data.points)) {
-        const code: ApiErrorCode =
-          data?.error?.code ??
-          (res.status === 429
-            ? "RATE_LIMITED"
-            : res.status === 504
-              ? "AI_TIMEOUT"
-              : res.status === 422
-                ? "AI_INVALID"
-                : res.status === 400
-                  ? "BAD_INPUT"
-                  : "INTERNAL");
-        setMachine({
-          status: "error",
-          error: { code, message: data?.error?.message },
-          submission: { request, intake },
-        });
-        return;
-      }
+    if (controller.signal.aborted) return;
 
+    if (!res.ok || !data || !Array.isArray(data.points)) {
+      const code: IntakeErrorCode =
+        data?.error?.code ??
+        (res.status === 429
+          ? "RATE_LIMITED"
+          : res.status === 502 || res.status === 504
+            ? "AI_TIMEOUT"
+            : res.status === 422
+              ? "AI_INVALID"
+              : res.status === 400
+                ? "BAD_INPUT"
+                : "INTERNAL");
+      fail(code, data?.error?.message ?? CODE_MESSAGES[code]);
+      return;
+    }
+
+    try {
       const parsed = ExtractResponseSchema.safeParse(data);
       if (!parsed.success) {
-        setMachine({
-          status: "error",
-          error: { code: "AI_INVALID" },
-          submission: { request, intake },
-        });
+        fail("AI_INVALID");
         return;
       }
 
@@ -180,30 +262,17 @@ export default function IntakePage() {
         points: parsed.data.points,
       };
       if (!tryApplyAction(brief, action).ok) {
-        setMachine({
-          status: "error",
-          error: {
-            code: "AI_INVALID",
-            message: "Some points refer to missing or conflicting requirements.",
-          },
-          submission: { request, intake },
-        });
+        fail("AI_INVALID", "Some points refer to missing or conflicting requirements.");
         return;
       }
       dispatch(action);
+      clearDraft();
       setMachine({ status: "idle" });
-      show(`Extracted ${data.points.length} points`);
+      show(`Extracted ${parsed.data.points.length} points`);
       router.push("/review");
-    } catch {
-      if (controller.signal.aborted) return;
-      setMachine({
-        status: "error",
-        error: {
-          code: "INTERNAL",
-          message: "Network error while contacting /api/extract. Your text is safe — try again.",
-        },
-        submission: { request, intake },
-      });
+    } catch (err) {
+      console.error("intake post-extract failure:", err instanceof Error ? err.name : "unknown");
+      fail("INTERNAL", MSG_SAVE_FAILED);
     }
   };
 
@@ -266,6 +335,7 @@ export default function IntakePage() {
           Extracting requirements from your request
         </span>
         <Card className="space-y-4 p-6">
+          <ExtractStage />
           <Skeleton aria-hidden="true" className="h-6 w-48" />
           <Skeleton aria-hidden="true" className="h-28 w-full" />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -322,7 +392,7 @@ export default function IntakePage() {
                 </p>
               </div>
             </div>
-            <GlassButton variant="glass" onClick={loadSample} className="shrink-0">
+            <GlassButton variant="glass" onClick={loadSample} className="shrink-0" data-tour="intake-sample">
               Load demo brief
             </GlassButton>
           </Card>
@@ -330,15 +400,15 @@ export default function IntakePage() {
 
         {machine.status === "error" ? (
           <ErrorState
-            code={machine.error.code}
-            message={machine.error.message}
+            code={displayCode(machine.error.code)}
+            message={machine.error.message ?? CODE_MESSAGES[machine.error.code]}
             onRetry={() => void runExtract(machine.submission.request, machine.submission.intake)}
           />
         ) : null}
 
         <RequestForm
           key={hasRequest ? "edit" : "new"}
-          initialRequest={lastSubmission?.request ?? brief.request}
+          initialRequest={lastSubmission?.request ?? (brief.request || readDraft())}
           initialIntake={lastSubmission?.intake ?? brief.intake}
           editing={hasRequest}
           onSubmit={handleFormSubmit}
@@ -404,10 +474,14 @@ export default function IntakePage() {
         description="The client's original request and project summary, kept in this browser."
         action={
           <>
-            <GlassButton variant="glass" onClick={() => setMachine({ status: "editing" })}>
+            <GlassButton
+              variant="glass"
+              data-tour="intake-loaded-edit"
+              onClick={() => setMachine({ status: "editing" })}
+            >
               Edit request
             </GlassButton>
-            <GlassButton variant="primary" href="/review">
+            <GlassButton variant="primary" href="/review" data-tour="intake-loaded-next">
               Review requirements
             </GlassButton>
           </>
@@ -417,6 +491,7 @@ export default function IntakePage() {
       {isDemoBrief ? (
         <Card
           surface="glass"
+          data-tour="intake-loaded-banner"
           className="flex flex-col gap-3 border-primary/25 p-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="space-y-0.5">
@@ -434,7 +509,7 @@ export default function IntakePage() {
         </Card>
       ) : null}
 
-      <Card className="gap-3 p-6">
+      <Card className="gap-3 p-6" data-tour="intake-loaded-request">
         <h2 className="font-sub text-lg font-semibold text-foreground">Client request</h2>
         <p className="whitespace-pre-wrap font-sans text-base leading-[26px] text-foreground">
           {brief.request}
@@ -563,6 +638,7 @@ function RequestForm({
     <form onSubmit={handleSubmit} className="space-y-6 sm:space-y-8">
       <Card
         role="note"
+        data-tour="intake-privacy"
         className="flex-row items-start gap-3 border border-border bg-secondary/80 p-4 text-secondary-foreground"
       >
         <ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
@@ -579,6 +655,7 @@ function RequestForm({
         </label>
         <Textarea
           id="intake-request"
+          data-tour="intake-paste"
           value={request}
           onChange={(e) => setRequest(e.target.value)}
           aria-describedby="intake-request-help"
@@ -637,7 +714,7 @@ function RequestForm({
       </Card>
 
       <div className="flex flex-wrap items-center gap-3">
-        <GlassButton type="submit" variant="primary" disabled={!canSubmit}>
+        <GlassButton type="submit" variant="primary" disabled={!canSubmit} data-tour="intake-extract">
           {editing ? "Re-extract & review" : "Review request"}
         </GlassButton>
         {editing ? (
@@ -645,7 +722,7 @@ function RequestForm({
             Cancel
           </GlassButton>
         ) : (
-          <GlassButton variant="glass" onClick={onSample}>
+          <GlassButton variant="glass" onClick={onSample} data-tour="intake-sample">
             Use the sample request
           </GlassButton>
         )}

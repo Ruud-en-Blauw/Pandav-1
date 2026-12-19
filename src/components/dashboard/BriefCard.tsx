@@ -116,7 +116,7 @@ export function BriefCard({
       style={{ "--i": index } as React.CSSProperties}
       className="brief-card-rise relative"
     >
-      <div className="stroke-card stroke-card-interactive relative flex h-full flex-col gap-4 p-5 text-card-foreground focus-within:ring-2 focus-within:ring-ring hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+      <div className="stroke-card stroke-card-interactive brief-card-surface relative flex h-full flex-col gap-4 p-5 text-card-foreground focus-within:ring-2 focus-within:ring-ring motion-reduce:transition-none">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="truncate font-sub text-lg font-semibold leading-7 text-foreground">

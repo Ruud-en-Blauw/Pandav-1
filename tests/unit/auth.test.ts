@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAuthAdapter, SessionSchema } from "@/lib/auth";
-import { demoAdapter } from "@/lib/auth/demoAdapter";
+import { localAdapter } from "@/lib/auth/localAdapter";
 import { authjsAdapter, initialsFrom, mapAuthjsSession } from "@/lib/auth/authjsAdapter";
-import { KEY } from "@/lib/demoAuth";
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  window.localStorage.clear();
 });
 
 afterEach(() => {
@@ -15,46 +15,39 @@ afterEach(() => {
 });
 
 describe("getAuthAdapter", () => {
-  it("defaults to demo", () => {
-    expect(getAuthAdapter().mode).toBe("demo");
+  it("defaults to local", () => {
+    expect(getAuthAdapter().mode).toBe("local");
   });
-  it("stays demo for any other value", () => {
-    vi.stubEnv("NEXT_PUBLIC_AUTH_MODE", "true");
-    expect(getAuthAdapter().mode).toBe("demo");
+  it("stays local for demo, local and any other value", () => {
+    for (const v of ["true", "demo", "local"]) {
+      vi.stubEnv("NEXT_PUBLIC_AUTH_MODE", v);
+      expect(getAuthAdapter().mode).toBe("local");
+    }
   });
   it("picks authjs only when flag is exactly authjs", () => {
     vi.stubEnv("NEXT_PUBLIC_AUTH_MODE", "authjs");
     expect(getAuthAdapter().mode).toBe("authjs");
   });
+  it("picks better-auth only when flag is exactly better-auth", () => {
+    vi.stubEnv("NEXT_PUBLIC_AUTH_MODE", "better-auth");
+    expect(getAuthAdapter().mode).toBe("better-auth");
+  });
 });
 
-describe("demoAdapter", () => {
-  it("signIn stores, signOut clears, subscribers are notified, snapshot is stable", async () => {
+describe("localAdapter", () => {
+  it("has no session, no providers, writes nothing, and signIn reports not_configured", async () => {
     const cb = vi.fn();
-    const off = demoAdapter.subscribe(cb);
-    expect(demoAdapter.getSession()).toBeNull();
-
-    await demoAdapter.signIn("github");
-    const s1 = demoAdapter.getSession();
-    expect(s1?.provider).toBe("github");
-    expect(s1?.mode).toBe("demo");
-    expect(demoAdapter.getSession()).toBe(s1);
-    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
-    expect(cb).toHaveBeenCalledTimes(1);
-
-    await demoAdapter.signOut();
-    expect(demoAdapter.getSession()).toBeNull();
-    expect(window.sessionStorage.getItem(KEY)).toBeNull();
-    expect(cb).toHaveBeenCalledTimes(2);
-
+    const off = localAdapter.subscribe(cb);
+    expect(localAdapter.getSession()).toBeNull();
+    expect(localAdapter.providers).toEqual([]);
+    expect(await localAdapter.signIn("google")).toEqual({ ok: false, error: "not_configured" });
+    await localAdapter.signOut();
+    await localAdapter.refresh();
+    expect(localAdapter.getSession()).toBeNull();
+    expect(cb).not.toHaveBeenCalled();
+    expect(window.sessionStorage.length).toBe(0);
+    expect(window.localStorage.length).toBe(0);
     off();
-    await demoAdapter.signIn("google");
-    expect(cb).toHaveBeenCalledTimes(2);
-    await demoAdapter.signOut();
-  });
-
-  it("labels providers as demo", () => {
-    expect(demoAdapter.providers.every((p) => p.label.endsWith("(demo)"))).toBe(true);
   });
 });
 
@@ -62,7 +55,7 @@ describe("SessionSchema", () => {
   const good = {
     user: { id: "1", name: "Ava Lindqvist", email: "ava@example.com", initials: "AL" },
     provider: "google",
-    mode: "demo",
+    mode: "better-auth",
   };
   it("accepts a valid session", () => {
     expect(SessionSchema.safeParse(good).success).toBe(true);
@@ -71,6 +64,7 @@ describe("SessionSchema", () => {
     expect(SessionSchema.safeParse({ ...good, provider: "evil" }).success).toBe(false);
     expect(SessionSchema.safeParse({ ...good, user: { ...good.user, email: "nope" } }).success).toBe(false);
     expect(SessionSchema.safeParse({ ...good, mode: "x" }).success).toBe(false);
+    expect(SessionSchema.safeParse({ ...good, mode: "demo" }).success).toBe(false);
     expect(SessionSchema.safeParse({ ...good, user: { ...good.user, initials: "abc" } }).success).toBe(false);
     expect(SessionSchema.safeParse(null).success).toBe(false);
   });
@@ -146,7 +140,7 @@ describe("authjsAdapter", () => {
       .mockResolvedValueOnce({ ok: true, json: async () => ({ url: "https://idp.example/auth" }) });
     vi.stubGlobal("fetch", fetchMock);
 
-    await authjsAdapter.signIn("github", { callbackUrl: "/intake" });
+    expect(await authjsAdapter.signIn("github", { callbackUrl: "/intake" })).toEqual({ ok: true });
 
     expect(fetchMock.mock.calls[0][0]).toBe("/api/auth/csrf");
     const [url, init] = fetchMock.mock.calls[1];

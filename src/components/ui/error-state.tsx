@@ -9,7 +9,10 @@ export type ApiErrorCode =
   | "RATE_LIMITED"
   | "AI_TIMEOUT"
   | "AI_INVALID"
-  | "INTERNAL";
+  | "INTERNAL"
+  | "AI_QUOTA"
+  | "AI_BLOCKED"
+  | "AI_NOT_CONFIGURED";
 
 const ERROR_COPY: Record<ApiErrorCode, { title: string; fallback: string }> = {
   BAD_INPUT: {
@@ -32,11 +35,27 @@ const ERROR_COPY: Record<ApiErrorCode, { title: string; fallback: string }> = {
     title: "Something went wrong",
     fallback: "An unexpected error occurred. Your local brief is untouched.",
   },
+  AI_QUOTA: {
+    title: "AI is busy right now",
+    fallback: "The AI service hit its usage limit. Your text is safe — try again in a minute.",
+  },
+  AI_BLOCKED: {
+    title: "The AI could not process this text",
+    fallback: "The AI provider declined this request. Try rewording sensitive parts, then try again.",
+  },
+  AI_NOT_CONFIGURED: {
+    title: "AI is not set up yet",
+    fallback: "This deployment has no AI key configured. Your text is safe.",
+  },
 };
 
 function ErrorIcon({ code }: { code?: ApiErrorCode }) {
-  if (code === "AI_TIMEOUT") return <Clock aria-hidden="true" className="size-5" />;
-  if (code === "RATE_LIMITED") return <ShieldAlert aria-hidden="true" className="size-5" />;
+  if (code === "AI_TIMEOUT" || code === "AI_QUOTA") {
+    return <Clock aria-hidden="true" className="size-5" />;
+  }
+  if (code === "RATE_LIMITED" || code === "AI_BLOCKED") {
+    return <ShieldAlert aria-hidden="true" className="size-5" />;
+  }
   return <AlertTriangle aria-hidden="true" className="size-5" />;
 }
 

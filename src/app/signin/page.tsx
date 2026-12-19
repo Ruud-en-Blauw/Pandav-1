@@ -1,21 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { Loader2 } from "lucide-react";
+import { useState } from "react";
 import { Backdrop, GlassButton, GlassPanel } from "@/components/glass";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { useAuth, type AuthProviderId } from "@/lib/auth";
 
-// Generic marks, not brand logos. Decorative only.
+// Decorative provider marks.
 function ProviderMark({ kind }: { kind: "google" | "github" }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" className="shrink-0">
       {kind === "google" ? (
-        <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
+        <g transform="translate(1 1) scale(0.75)">
+          <path
+            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+            fill="#4285F4"
+          />
+          <path
+            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+            fill="#34A853"
+          />
+          <path
+            d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+            fill="#FBBC05"
+          />
+          <path
+            d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+            fill="#EA4335"
+          />
+        </g>
       ) : (
         <path d="M10 3a7 7 0 0 0-2.2 13.6c.35.06.48-.15.48-.34v-1.2c-1.95.42-2.36-.94-2.36-.94-.32-.81-.78-1.03-.78-1.03-.64-.43.05-.42.05-.42.7.05 1.07.72 1.07.72.63 1.07 1.64.76 2.04.58.06-.45.24-.76.44-.94-1.56-.18-3.2-.78-3.2-3.47 0-.77.27-1.39.72-1.88-.07-.18-.31-.89.07-1.86 0 0 .59-.19 1.93.72a6.7 6.7 0 0 1 3.52 0c1.34-.91 1.93-.72 1.93-.72.38.97.14 1.68.07 1.86.45.49.72 1.11.72 1.88 0 2.7-1.65 3.29-3.21 3.46.25.22.48.65.48 1.31v1.94c0 .19.13.41.49.34A7 7 0 0 0 10 3z" fill="currentColor" />
       )}
@@ -24,39 +36,15 @@ function ProviderMark({ kind }: { kind: "google" | "github" }) {
 }
 
 export default function SignInPage() {
-  const router = useRouter();
   const { mode, providers, signIn } = useAuth();
-  const isDemo = mode === "demo";
+  const isLocal = mode === "local";
   const oauthProviders = providers.filter((p) => p.id !== "email") as { id: Exclude<AuthProviderId, "email">; label: string }[];
-  const hasEmail = providers.some((p) => p.id === "email");
+  const [failed, setFailed] = useState(false);
 
-  const [emailStatus, setEmailStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
-  const [emailError, setEmailError] = useState("");
-
-  async function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (emailStatus === "sending") return;
-    const email = String(new FormData(event.currentTarget).get("email") ?? "").trim();
-    if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
-      setEmailStatus("error");
-      setEmailError(email ? "Enter a valid email address, like you@freelance.dev." : "Enter your email address to continue.");
-      document.getElementById("signin-email")?.focus();
-      return;
-    }
-    if (isDemo) {
-      // The typed address is deliberately not read, stored or sent in demo mode.
-      router.push("/signin/consent?p=email");
-      return;
-    }
-    setEmailStatus("sending");
-    setEmailError("");
-    try {
-      await signIn("email", { email, callbackUrl: "/intake" });
-      setEmailStatus("sent");
-    } catch {
-      setEmailStatus("error");
-      setEmailError("We could not send the link. Check the address and try again.");
-    }
+  async function handleSignIn(id: AuthProviderId) {
+    setFailed(false);
+    const result = await signIn(id, { callbackUrl: "/intake" });
+    if (!result.ok) setFailed(true);
   }
 
   return (
@@ -71,94 +59,30 @@ export default function SignInPage() {
               </p>
             </header>
 
-            {isDemo ? (
-              <div
-                role="note"
-                className="flex flex-col gap-1.5 rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3"
-              >
-                <span className="font-sub inline-flex w-fit items-center rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
-                  Simulated sign-in
-                </span>
-                <p className="font-sans text-sm leading-relaxed text-foreground">
-                  This is a simulated sign-in. Nothing is sent or stored on a server.
-                </p>
-              </div>
-            ) : null}
-
-            <div className="flex flex-col gap-3">
-              {oauthProviders.map((p) =>
-                isDemo ? (
-                  <GlassButton key={p.id} href={`/signin/consent?p=${p.id}`} variant="glass" className="w-full">
-                    <ProviderMark kind={p.id} />
-                    Continue with {p.label}
-                  </GlassButton>
-                ) : (
+            {isLocal ? (
+              <p role="note" className="font-sans text-sm leading-relaxed text-foreground">
+                Sign-in is not enabled on this deployment yet. You can use BriefReady without an account; your briefs stay in this browser.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {oauthProviders.map((p) => (
                   <GlassButton
                     key={p.id}
                     variant="glass"
                     className="w-full"
-                    onClick={() => void signIn(p.id, { callbackUrl: "/intake" })}
+                    onClick={() => void handleSignIn(p.id)}
                   >
                     <ProviderMark kind={p.id} />
                     Continue with {p.label}
                   </GlassButton>
-                ),
-              )}
-            </div>
-
-            {hasEmail ? (
-              <>
-                <div className="flex items-center gap-3 font-sub text-sm text-muted-foreground">
-                  <Separator className="flex-1 bg-foreground/20" />
-                  <span>or</span>
-                  <Separator className="flex-1 bg-foreground/20" />
-                </div>
-
-                <form className="flex flex-col gap-3" onSubmit={handleEmailSubmit} noValidate>
-                  <div className="flex flex-col gap-2">
-                    <Label htmlFor="signin-email" className="font-sub text-sm font-medium text-foreground">
-                      Email
-                    </Label>
-                    <Input
-                      id="signin-email"
-                      name="email"
-                      type="email"
-                      required
-                      autoComplete="email"
-                      placeholder="you@freelance.dev"
-                      aria-invalid={emailStatus === "error" ? true : undefined}
-                      aria-describedby={emailStatus === "error" ? "signin-email-error" : undefined}
-                      onChange={() => emailStatus === "error" && setEmailStatus("idle")}
-                    />
-                    {emailStatus === "error" ? (
-                      <p id="signin-email-error" role="alert" className="font-sans text-sm text-destructive">
-                        {emailError}
-                      </p>
-                    ) : null}
-                  </div>
-                  <GlassButton
-                    type="submit"
-                    variant="primary"
-                    className="w-full"
-                    disabled={emailStatus === "sending"}
-                  >
-                    {emailStatus === "sending" ? (
-                      <>
-                        <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-                        Sending...
-                      </>
-                    ) : isDemo ? (
-                      "Send magic link (demo)"
-                    ) : (
-                      "Send magic link"
-                    )}
-                  </GlassButton>
-                  <p role="status" aria-live="polite" className="font-sans text-sm text-muted-foreground empty:hidden">
-                    {emailStatus === "sent" ? "Check your inbox for the sign-in link." : ""}
+                ))}
+                {failed ? (
+                  <p role="alert" className="font-sans text-sm text-destructive">
+                    Sign-in did not work. Please try again.
                   </p>
-                </form>
-              </>
-            ) : null}
+                ) : null}
+              </div>
+            )}
 
             <Link
               href="/intake"

@@ -115,7 +115,7 @@ export default function ReviewPage() {
         }
       />
 
-      <Card className="gap-2 p-4 sm:p-5">
+      <Card data-tour="review-clarity" className="gap-2 p-4 sm:p-5">
         <ClarityBar value={brief.clarity} />
         <p className="font-sans text-sm text-muted-foreground">
           Reach 80% clarity with every &ldquo;must&rdquo; point confirmed to unlock your build brief
@@ -124,7 +124,7 @@ export default function ReviewPage() {
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        <Card className="gap-3 p-5 sm:p-6 lg:sticky lg:top-20 lg:col-span-5">
+        <Card data-tour="review-request" className="gap-3 p-5 sm:p-6 lg:sticky lg:top-20 lg:col-span-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-sub text-lg font-semibold text-foreground">Verbatim request</h2>
             <span className="font-sans text-sm text-muted-foreground">
@@ -142,7 +142,7 @@ export default function ReviewPage() {
         </Card>
 
         <div className="space-y-4 lg:col-span-7">
-          <div className="sticky top-14 z-30 -mx-2 rounded-xl border border-border bg-background/95 px-3 py-2 backdrop-blur sm:mx-0">
+          <div data-tour="review-filter" className="sticky top-14 z-30 -mx-2 rounded-xl border border-border bg-background/95 px-3 py-2 backdrop-blur sm:mx-0">
             <ToggleGroup
               aria-label="Filter points by status"
               value={[filter]}
@@ -187,8 +187,12 @@ export default function ReviewPage() {
               }
             />
           ) : (
-            groups.map((group) => (
-              <Card key={group.status} className="gap-4 rounded-xl p-5 sm:p-6">
+            groups.map((group, groupIndex) => (
+              <Card
+                key={group.status}
+                {...(groupIndex === 0 ? { "data-tour": "review-points" } : {})}
+                className="gap-4 rounded-xl p-5 sm:p-6"
+              >
                 <h2 className="font-sub text-lg text-foreground">
                   {STATUS_LABEL[group.status]} ({group.points.length})
                 </h2>

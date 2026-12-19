@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import {
+  AiBlockedError,
   AiInvalidError,
+  AiNotConfiguredError,
+  AiQuotaError,
   AiTimeoutError,
   AiTransientError,
   aiSignalStore,
@@ -95,7 +98,8 @@ export async function parseAndRunAiRoute<TReq, TRes>(
   req: Request,
   reqSchema: z.ZodType<TReq>,
   resSchema: z.ZodType<TRes>,
-  handler: (input: TReq) => Promise<TRes>
+  handler: (input: TReq) => Promise<TRes>,
+  routeTimeoutMs?: number
 ): Promise<NextResponse> {
   const readResult = await readJsonWithCap(req, MAX_JSON_BODY_BYTES);
   if (!readResult.ok) {
@@ -108,7 +112,7 @@ export async function parseAndRunAiRoute<TReq, TRes>(
     return apiError("BAD_INPUT", "Invalid request payload", 400);
   }
 
-  const timeoutMs = getDefaultTimeoutMs();
+  const timeoutMs = routeTimeoutMs ?? getDefaultTimeoutMs();
   let timer: ReturnType<typeof setTimeout> | undefined;
   // Aborts the upstream AI fetch on client disconnect or timeout.
   const upstream = new AbortController();
@@ -139,6 +143,15 @@ export async function parseAndRunAiRoute<TReq, TRes>(
     }
     if (err instanceof AiInvalidError) {
       return apiError("AI_INVALID", "Invalid AI response", 502);
+    }
+    if (err instanceof AiNotConfiguredError) {
+      return apiError("AI_NOT_CONFIGURED", "AI provider is not configured", 503);
+    }
+    if (err instanceof AiBlockedError) {
+      return apiError("AI_BLOCKED", "The AI could not process this content", 422);
+    }
+    if (err instanceof AiQuotaError) {
+      return apiError("AI_QUOTA", "AI quota exceeded, try again later", 503);
     }
     if (err instanceof AiTransientError && err.status === 429) {
       return apiError(
