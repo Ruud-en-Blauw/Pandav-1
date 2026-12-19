@@ -51,13 +51,16 @@ jobs:
         run: pnpm build
       # The suite shares one in-memory rate limiter, so the default limit
       # (20/min) trips unrelated tests. Run them with a high limit, then run
-      # the rate-limit check on its own against a fresh server at the default.
+      # the rate-limit checks on their own against a fresh server at the default.
+      # Only Chromium is installed here; WebKit runs locally.
       - name: Run Playwright E2E smoke tests
         env:
           RATE_LIMIT_PER_MIN: "100000"
-        run: 'pnpm exec playwright test tests/e2e --grep-invert "CHECK 4: Rate limit"'
+        run: 'pnpm exec playwright test --project=chromium --grep-invert "CHECK 4: Rate limit"'
       - name: Run Playwright rate-limit check at default limit
-        run: 'pnpm exec playwright test tests/e2e/break/security.spec.ts --grep "CHECK 4: Rate limit"'
+        run: |
+          pnpm exec playwright test --project=ratelimit
+          pnpm exec playwright test tests/e2e/break/security.spec.ts --project=chromium --grep "CHECK 4: Rate limit"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
