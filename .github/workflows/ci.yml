@@ -55,9 +55,9 @@ jobs:
       - name: Run Playwright E2E smoke tests
         env:
           RATE_LIMIT_PER_MIN: "100000"
-        run: pnpm exec playwright test tests/e2e --grep-invert "CHECK 4: Rate limit"
+        run: 'pnpm exec playwright test tests/e2e --grep-invert "CHECK 4: Rate limit"'
       - name: Run Playwright rate-limit check at default limit
-        run: pnpm exec playwright test tests/e2e/break/security.spec.ts --grep "CHECK 4: Rate limit"
+        run: 'pnpm exec playwright test tests/e2e/break/security.spec.ts --grep "CHECK 4: Rate limit"'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
