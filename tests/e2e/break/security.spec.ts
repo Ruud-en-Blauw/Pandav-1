@@ -8,7 +8,8 @@ const SECRET_PATTERNS: Array<string | RegExp> = [
   "SENTRY_AUTH_TOKEN",
   "DATABASE_URL",
   /\bsk_(?:live|test)_[A-Za-z0-9]{10,}/,
-  "ghp_",
+  // Real GitHub token shape; the bare "ghp_" prefix appears in our own redaction regex.
+  /\bghp_[A-Za-z0-9]{36}\b/,
 ];
 
 const XSS_PAYLOAD =
